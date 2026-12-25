@@ -1,0 +1,140 @@
+package io.github.volodimirroskosnij.isdeath.mixin;
+
+import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
+import io.github.volodimirroskosnij.isdeath.module.MobModule;
+import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.material.Fluid;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(LivingEntity.class)
+public abstract class LivingEntityMixin {
+
+    @Unique
+    private boolean isdeath$cleanedUp;
+
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
+    private void isdeath$interceptHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob && !mob.level().isClientSide) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                Boolean handled = module.interceptHurt(mob, source, amount);
+                if (handled != null) {
+                    cir.setReturnValue(handled);
+                }
+            }
+        }
+    }
+
+    @Inject(method = "canBreatheUnderwater", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlDrowningImmunity(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToDrowning(mob)) {
+                cir.setReturnValue(true);
+            }
+        }
+    }
+
+    @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
+    private void isdeath$preventFallDamage(
+            float fallDistance,
+            float multiplier,
+            DamageSource source,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsFallDamage(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlGroundJump(CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.canJumpFromGround(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "jumpInLiquid", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlLiquidJump(TagKey<Fluid> fluidTag, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.canSwimInLiquid(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "isAffectedByFluids", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlFluidTravelPhysics(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.ignoresFluidMovementAndPush(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "canFreeze", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlPowderSnowFreeze(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToPowderSnowFreezeAndSlow(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "maxUpStep", at = @At("RETURN"), cancellable = true)
+    private void isdeath$adjustMaxUpStep(CallbackInfoReturnable<Float> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                float vanilla = cir.getReturnValueF();
+                float adjusted = module.adjustMaxUpStep(mob, vanilla);
+                if (adjusted != vanilla) {
+                    cir.setReturnValue(adjusted);
+                }
+            }
+        }
+    }
+
+    @Inject(method = "die", at = @At("HEAD"))
+    private void isdeath$cleanupOnDeath(DamageSource source, CallbackInfo ci) {
+        isdeath$cleanupActiveModule();
+    }
+
+    @Inject(method = "remove", at = @At("HEAD"))
+    private void isdeath$cleanupOnRemove(Entity.RemovalReason reason, CallbackInfo ci) {
+        isdeath$cleanupActiveModule();
+    }
+
+    @Unique
+    private void isdeath$cleanupActiveModule() {
+        if (this.isdeath$cleanedUp) {
+            return;
+        }
+        if ((Object) this instanceof Mob mob && mob instanceof IsDeathMobData data && !mob.level().isClientSide) {
+            this.isdeath$cleanedUp = true;
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                module.onCleanup(mob, data.isdeath$getModuleState());
+            }
+        }
+    }
+}

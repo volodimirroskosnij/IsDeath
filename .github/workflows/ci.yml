@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      run_stress:
+        description: 'Run heavy GameTest stress suite (-Pstress)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Checkstyle, Unit Tests, GameTests & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Gradle runtime; compiles --release 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, Checkstyle, Unit Tests & GameTests
+        run: ./gradlew build --console=plain --no-daemon
+
+      - name: Verify unit test reports
+        run: |
+          shopt -s nullglob
+          reports=(build/test-results/test/*.xml)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "ERROR: No JUnit XML reports found." >&2
+            exit 1
+          fi
+          total="$(grep -oh '<testcase ' "${reports[@]}" | wc -l | tr -d ' ')"
+          failed="$(grep -oh '<failure ' "${reports[@]}" | wc -l | tr -d ' ')"
+          echo "Unit tests: total=${total}, failed=${failed}"
+          if [ "${total:-0}" -eq 0 ] || [ "${failed:-0}" -gt 0 ]; then
+            exit 1
+          fi
+
+      - name: Run Stress GameTests (manual trigger)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stress }}
+        run: ./gradlew runGameTest -Pstress --rerun --console=plain --no-daemon
+
+      - name: Upload test and Checkstyle reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          if-no-files-found: ignore
+          path: |
+            build/reports/checkstyle/
+            build/test-results/
+
+      - name: Upload built mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: isdeath-mod-jar
+          path: |
+            build/libs/isdeath-*.jar
+            !build/libs/*-dev.jar
+            !build/libs/*-sources.jar

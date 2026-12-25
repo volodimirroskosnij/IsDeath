@@ -1,0 +1,124 @@
+# Changelog
+
+Все заметные изменения проекта **Is Death** документируются в этом файле.
+Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версионирование следует [Semantic Versioning](https://semver.org/).
+
+## [1.13.1] - 2026-12-25
+
+### Added
+- Прямолинейный горизонтальный прыжок Верблюда-камикадзе при нахождении игрока на одной высоте (`|ΔY| ≤ 1.0`, скорость `1.45`, временное `NoGravity` с гарантированным восстановлением гравитации).
+- Юнит- и GameTest-симуляции для прямолинейного прыжка на одной высоте.
+- Профессиональная инфраструктура репозитория:
+  - `.gitignore`, `.gitattributes`, `LICENSE` (MIT).
+  - Статический анализ **Checkstyle** (`config/checkstyle/checkstyle.xml`) для всех source sets (`main`, `client`, `test`, `gametest`).
+  - Конвейер **GitHub Actions CI** (`.github/workflows/ci.yml`) с автоматической проверкой Checkstyle, JUnit, GameTests и опциональным ручным запуском stress-набора.
+  - Скрипт автоматизации релизов `scripts/release.sh`.
+  - Документация: `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`.
+
+### Changed
+- Вынесен общий хелпер серверных GameTest-ов `IsDeathTestHelper`; `CamelTestHelper` и `MoleTestHelper` переведены на тонкие фасады.
+- Клиентский рендеринг мобов унифицирован через полиморфный интерфейс `CustomMobRendererHook`, сделав `LivingEntityRendererMixin` полностью независимым от конкретных типов мобов.
+- Крупный `MoleMiningController` (~820 строк) декомпозирован на `MoleBreakExecutor`, `MoleTunnelPlanner` и оркестратор `MoleMiningController` (~395 строк).
+
+### Removed
+- Удалён локальный каталог бинарных снапшотов `xistori/` (вся история версий перенесена в `CHANGELOG.md`), а также пустые временные директории в корне проекта.
+
+## [1.13.0] - 2026-12-25
+
+### Added
+- Подключена внешняя зависимость **GeckoLib 4.8.6** (`geckolib >= 4.8.0` в `fabric.mod.json`).
+- Создана кастомная 3D-модель Верблюда-камикадзе (`kamikaze_camel.geo.json`, 38 кубов, 15 костей, UV 128×256): связки TNT на корпусе и горбе, детонатор, хмурые брови (без фитиля).
+- Добавлены текстура (`kamikaze_camel.png`) и маска свечения (`kamikaze_camel_glowmask.png`) с насыщенно-красными глазами и индикаторами через `AutoGlowingGeoLayer`.
+- Реализованы 3 GeckoLib-анимации (`kamikaze_camel.animation.json`): `sleep`, `flight`, `anger`.
+- Добавлена клиентская связка `KamikazeCamelGeoAnimatable`, `KamikazeCamelGeoModel`, `KamikazeCamelGeoRenderer` (`GeoReplacedEntityRenderer`), `KamikazeRendererSupport` и `CamelRendererMixin`.
+
+## [1.12.1] - 2026-12-25
+
+### Added
+- Полный набор серверных симуляций, edge-case и stress GameTest-ов для Верблюда-камикадзе (`CamelTestHelper`, `KamikazeSimulationGameTest`, `KamikazeEdgeSimulationGameTest`, `KamikazeStressGameTest`).
+- Расширены модульные JUnit-тесты `KamikazeModuleTest`.
+
+### Fixed
+- Добавлен `MobModule.ignoresExplosionKnockback(Mob)` и `ProtectionEnchantmentMixin`, устраняющие отбрасывание иммунных к взрывам Верблюдов-камикадзе от чужих детонаций.
+
+## [1.12.0] - 2026-12-25
+
+### Added
+- Модуль **Верблюд-камикадзе (`kamikaze`)** (этап 1): 1 HP, полный иммунитет ко всем не-игровым источникам урона, корректная обработка `/kill` и бездны, пробуждение по прямой видимости (20 блоков), баллистический прыжок, детонация `5× TNT` во сне и `10× кристаллов Энда` в активном состоянии.
+- Базовый класс `CamelModule` и заглушки `camel.stub.1`, `camel.stub.2`; заглушки `zombie.stub.1`, `zombie.stub.2` вместо `fantom`/`clon`.
+- Универсальная команда `/isdeath spawn` без привязки к одному виду моба.
+
+### Changed
+- Переход на стабильный Fabric Loom `1.19.7`; `player-simulator` перенесён в `modGametestImplementation`.
+- Извлечены контроллеры `MoleOreController` и `MolePathingController`.
+
+### Fixed
+- Исправлено масштабирование ближнего урона Крота, выпадение содержимого `ChestBoat` при разрушении лодки, а также граничные случаи `resolveFootPos` и `findTallBlockingInsideCell`.
+
+## [1.11.0] - 2026-12-04
+
+### Added
+- Скрипт `./scripts/stress.sh` и стресс-тесты орды Кротов с замером MSPT, P95 и расхода Heap.
+
+### Changed
+- Оптимизация производительности: кэшированный `O(1)`-поиск активного модуля, ограничение A*-поиска без прыжков (40 блоков) с backoff, кэширование сканирования стен и руд, троттлинг сетевых пакетов и визуального фидбэка для LAN/мультиплеера.
+
+## [1.10.0] - 2026-12-03
+
+### Changed
+- Реорганизация пакетов по типам мобов (`module/zombie/mole`, `client/render/zombie/mole`, `gametest/zombie/mole`).
+- Строгая блокировка экипировки Крота.
+- Полный иммунитет Крота к жидкостям, лаве, замерзанию и замедлению в рыхлом снегу (`EntityMixin`, `PowderSnowBlockMixin`).
+
+## [1.9.0] - 2026-12-02
+
+### Added
+- Подкоп и осаживание изолированных 1×1-столбов (`MolePillarHelper`).
+- Выход Крота из глубоких ущелий и широких пещер высотой до 20 блоков.
+
+## [1.8.0] - 2026-12-02
+
+### Fixed
+- Выход Крота из глубокой воды через подкоп береговых нависаний.
+- Пропуск недостижимых потолочных руд.
+
+## [1.7.0] - 2026-12-02
+
+### Added
+- Проверка достижимости лестниц, обход тупиков из неразрушимых блоков и блокировка подбора лута Кротом.
+- Очистка мёртвого кода.
+
+## [1.6.0] - 2026-12-01
+
+### Added
+- Перенацеливание на ближней дистанции без залипания.
+- Анти-зигзаг копание и A*-зондирование маршрута без прыжков (`MoleNavigationHelper`).
+- Полная выработка связанных рудных жил с кулдауном 20–40 секунд.
+
+## [1.5.0] - 2026-12-01
+
+### Added
+- Плавный подъём по выкопанным ступенькам 1×3 (`adjustMaxUpStep`) и выбор ближайшей 3D-руды.
+
+## [1.4.0] - 2026-12-01
+
+### Added
+- Запрет прыжков и подводное копание (`LivingEntityMixin`).
+- Коллективное разрушение блоков группой Кротов (`MoleSharedBreakPool`).
+- Охота за рудами в режиме простоя (`MoleOreHelper`).
+
+## [1.3.0] - 2026-11-30
+
+### Added
+- Прогрессивное копание 1×2 / 1×3 тоннелей (`MoleMiningController`, `MoleRuntimeState`), накопительное ускорение в NBT (`blocksBroken` + `aliveTicks`) и разрушение препятствий при блуждании.
+
+## [1.2.0] - 2026-11-29
+
+### Added
+- Обнаружение игрока сквозь стены на 96 блоков (`FOLLOW_RANGE`), строгий приоритет игроков (`MoleTargetGoal`, `MoleHurtByTargetGoal`), спуск с обрывов (`getMaxFallDistance = 256`), преследование по лестницам (`MoleAttackGoal`, `MoleLadderHelper`).
+
+## [1.0.0] - 2026-11-28
+
+### Added
+- Базовый каркас мода `isdeath`: сохранение модуля в NBT (`rolled`/`module`/`state`), 16×16-рандомайзер `ModuleGridRandomizer`, персональный шанс `none` (1%–10%), команда `/isdeath spawn` с маской сетки и экспортом PNG, `./scripts/bench.sh`.
+- Модуль Крота (этапы 1–2): железная кирка, +20% скорости, урон `(2x + 3)`, иммунитет к падению/солнцу/утоплению, мгновенное разрушение лодок, кастомный дроп, синхронизация через `SynchedEntityData`, клиентский `IsDeathClient`, 3D-модель `MoleZombieModel` (96×96), UUID-текстуры `undeadminer_a/b/c` и светящийся фонарь `MoleHeadlampLayer`.

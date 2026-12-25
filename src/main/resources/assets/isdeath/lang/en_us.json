@@ -1,0 +1,10 @@
+{
+  "module.isdeath.mole": "Mole",
+  "module.isdeath.zombie.stub.1": "Stub 1",
+  "module.isdeath.zombie.stub.2": "Stub 2",
+  "module.isdeath.kamikaze": "Kamikaze",
+  "module.isdeath.camel.stub.1": "Stub 1",
+  "module.isdeath.camel.stub.2": "Stub 2",
+  "command.isdeath.spawn.error.invalid_selection": "Select a supported mob or module.",
+  "command.isdeath.spawn.error.player_required": "This command must be executed by a player."
+}

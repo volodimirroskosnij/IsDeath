@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "isdeath",
+  "version": "${version}",
+  "name": "Is Death",
+  "description": "Custom modular mob overhaul mod rebuilt from the ground up.",
+  "authors": [
+    {
+      "name": "volodimirroskosnij",
+      "contact": {
+        "homepage": "https://github.com/volodimirroskosnij"
+      }
+    }
+  ],
+  "license": "MIT",
+  "icon": "assets/isdeath/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.volodimirroskosnij.isdeath.IsDeath"
+    ],
+    "client": [
+      "io.github.volodimirroskosnij.isdeath.client.IsDeathClient"
+    ]
+  },
+  "mixins": [
+    "isdeath.mixins.json",
+    {
+      "config": "isdeath.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*",
+    "geckolib": ">=4.8.0"
+  }
+}

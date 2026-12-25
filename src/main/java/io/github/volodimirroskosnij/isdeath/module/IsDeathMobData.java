@@ -1,0 +1,43 @@
+package io.github.volodimirroskosnij.isdeath.module;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Mixin-backed persistence and runtime state accessor for module-capable mobs.
+ */
+public interface IsDeathMobData {
+
+    boolean isdeath$isRolled();
+
+    void isdeath$setRolled(boolean rolled);
+
+    @Nullable
+    String isdeath$getModuleId();
+
+    void isdeath$setModuleId(@Nullable String moduleId);
+
+    CompoundTag isdeath$getModuleState();
+
+    boolean isdeath$isAiApplied();
+
+    void isdeath$setAiApplied(boolean applied);
+
+    void isdeath$resetAi();
+
+    GoalSelector isdeath$getGoalSelector();
+
+    GoalSelector isdeath$getTargetSelector();
+
+    @Nullable
+    default MobModule isdeath$resolveActiveModule(net.minecraft.world.entity.Mob mob) {
+        MobModule module = ModuleRegistry.get(isdeath$getModuleId());
+        return module != null && module.supports(mob) ? module : null;
+    }
+
+    @Nullable
+    Object isdeath$getRuntimeData();
+
+    void isdeath$setRuntimeData(@Nullable Object runtimeData);
+}

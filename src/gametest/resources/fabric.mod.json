@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "isdeath-gametest",
+  "version": "1.0.0",
+  "name": "Is Death GameTests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "io.github.volodimirroskosnij.isdeath.gametest.camel.CamelModuleGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeEdgeSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeStressGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.ZombieModuleGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStep1GameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStep3GameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStep4GameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStep5GameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleEdgeSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStressGameTest"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.20.1",
+    "fabric-api": "*",
+    "isdeath": "*"
+  }
+}
