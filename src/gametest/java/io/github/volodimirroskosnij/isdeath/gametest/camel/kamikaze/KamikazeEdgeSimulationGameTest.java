@@ -171,8 +171,8 @@ public final class KamikazeEdgeSimulationGameTest {
             }
         }
 
-        CamelTestHelper.setChunkForceBox(nether, netherBase, 1, true);
-        CamelTestHelper.setChunkForceBox(end, endBase, 1, true);
+        CamelTestHelper.setChunkForceBox(nether, netherBase, 2, true);
+        CamelTestHelper.setChunkForceBox(end, endBase, 2, true);
 
         Camel netherCamel = CamelTestHelper.spawnKamikaze(
                 nether, netherBase.getX() + 0.5, netherBase.getY(), netherBase.getZ() + 0.5);
@@ -183,8 +183,8 @@ public final class KamikazeEdgeSimulationGameTest {
             CamelTestHelper.discardLooseEntitiesInBox(nether, new AABB(netherBase).inflate(20.0));
             CamelTestHelper.discardLooseEntitiesInBox(end, new AABB(endBase).inflate(20.0));
             CamelTestHelper.cleanupAll(placedByLevel, prevDiff, List.of(netherCamel, endCamel), server);
-            CamelTestHelper.setChunkForceBox(nether, netherBase, 1, false);
-            CamelTestHelper.setChunkForceBox(end, endBase, 1, false);
+            CamelTestHelper.setChunkForceBox(nether, netherBase, 2, false);
+            CamelTestHelper.setChunkForceBox(end, endBase, 2, false);
         };
 
         final boolean[] botsSpawned = new boolean[1];

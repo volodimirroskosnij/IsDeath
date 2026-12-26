@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.LlamaSpit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -101,6 +102,20 @@ public interface MobModule {
     }
 
     /**
+     * Returns {@code true} when this mob is completely immune to melee, projectile, and push knockback.
+     */
+    default boolean isImmuneToKnockback(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Controls whether other entities can physically push or shove this mob on collision.
+     */
+    default boolean isPushableByEntities(Mob mob) {
+        return true;
+    }
+
+    /**
      * Returns {@code true} when vanilla Brain ticking (e.g. {@code CamelAi}) should be completely disabled.
      */
     default boolean overridesVanillaBrain(Mob mob) {
@@ -135,6 +150,21 @@ public interface MobModule {
     @Nullable
     default Boolean interceptHurt(Mob mob, DamageSource source, float amount) {
         return null;
+    }
+
+    /**
+     * Adjusts incoming damage after vanilla armor &amp; magic/potion absorption (e.g. passive resistance without
+     * a visible status effect).
+     */
+    default float adjustIncomingDamageAfterMagic(Mob mob, DamageSource source, float damage) {
+        return damage;
+    }
+
+    /**
+     * Controls whether this mob may accept riding passengers. Return {@code false} to block riding completely.
+     */
+    default boolean canAcceptPassenger(Mob mob, Entity passenger) {
+        return true;
     }
 
     /**
@@ -287,5 +317,19 @@ public interface MobModule {
      */
     default boolean isImmuneToTinyBeeConversion(Mob mob) {
         return false;
+    }
+
+    /**
+     * Handles impact when a {@link LlamaSpit} fired by this mob hits an entity.
+     * Return {@code true} to cancel vanilla spit hit processing.
+     */
+    default boolean onLlamaSpitHitEntity(Mob owner, LlamaSpit spit, Entity target) {
+        return false;
+    }
+
+    /**
+     * Called each tick while a {@link LlamaSpit} fired by this mob is airborne.
+     */
+    default void onLlamaSpitTick(Mob owner, LlamaSpit spit) {
     }
 }

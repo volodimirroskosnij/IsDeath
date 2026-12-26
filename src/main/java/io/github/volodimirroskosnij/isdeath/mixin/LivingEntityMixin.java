@@ -52,6 +52,44 @@ public abstract class LivingEntityMixin {
         }
     }
 
+    @Inject(method = "getDamageAfterMagicAbsorb", at = @At("RETURN"), cancellable = true)
+    private void isdeath$adjustIncomingDamageAfterMagic(
+            DamageSource source,
+            float amount,
+            CallbackInfoReturnable<Float> cir
+    ) {
+        if ((Object) this instanceof Mob mob && !mob.level().isClientSide) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                float vanilla = cir.getReturnValueF();
+                float adjusted = module.adjustIncomingDamageAfterMagic(mob, source, vanilla);
+                if (adjusted != vanilla) {
+                    cir.setReturnValue(adjusted);
+                }
+            }
+        }
+    }
+
+    @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlKnockbackImmunity(double strength, double x, double z, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToKnockback(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlEntityPushable(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.isPushableByEntities(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
     @Inject(method = "canBreatheUnderwater", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlDrowningImmunity(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {

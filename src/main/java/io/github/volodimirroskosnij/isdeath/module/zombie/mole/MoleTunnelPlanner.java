@@ -6,6 +6,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,6 +40,8 @@ final class MoleTunnelPlanner {
         return state.is(BlockTags.CLIMBABLE)
                 || state.is(BlockTags.STAIRS)
                 || state.is(BlockTags.SLABS)
+                || state.getBlock() instanceof LadderBlock
+                || state.getBlock() instanceof ScaffoldingBlock
                 || state.getBlock() instanceof StairBlock
                 || state.getBlock() instanceof SlabBlock;
     }

@@ -142,6 +142,10 @@ public abstract class MobMixin implements IsDeathMobData {
         if (self.level().isClientSide || !self.isAlive()) {
             return;
         }
+        if (this.isdeath$moduleId != null
+                && !this.isdeath$moduleId.equals(self.getEntityData().get(ISDEATH_DATA_MODULE_ID))) {
+            isdeath$syncModuleId(this.isdeath$moduleId);
+        }
         MobModule module = ModuleRegistry.getActiveModule(self);
         if (module != null) {
             module.onTick(self, this.isdeath$moduleState);
@@ -316,12 +320,12 @@ public abstract class MobMixin implements IsDeathMobData {
             }
             if (this.isdeath$cachedModuleGeneration != currentGen
                     || !synced.equals(this.isdeath$cachedClientModuleId)) {
-                MobModule resolved = ModuleRegistry.get(synced);
                 this.isdeath$cachedClientModuleId = synced;
-                this.isdeath$cachedModule = resolved != null && resolved.supports(mob) ? resolved : null;
+                this.isdeath$cachedModule = ModuleRegistry.get(synced);
                 this.isdeath$cachedModuleGeneration = currentGen;
             }
-            return this.isdeath$cachedModule;
+            MobModule cached = this.isdeath$cachedModule;
+            return cached != null && cached.supports(mob) ? cached : null;
         }
         if (this.isdeath$moduleId == null) {
             return null;
@@ -337,7 +341,8 @@ public abstract class MobMixin implements IsDeathMobData {
     @Unique
     private void isdeath$syncModuleId(@Nullable String moduleId) {
         Mob self = (Mob) (Object) this;
-        self.getEntityData().set(ISDEATH_DATA_MODULE_ID, moduleId == null ? "" : moduleId);
+        String value = moduleId == null ? "" : moduleId;
+        self.getEntityData().set(ISDEATH_DATA_MODULE_ID, value, !value.isEmpty());
     }
 
     @Override

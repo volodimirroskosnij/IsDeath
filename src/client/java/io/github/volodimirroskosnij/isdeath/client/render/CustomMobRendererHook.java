@@ -1,14 +1,12 @@
 package io.github.volodimirroskosnij.isdeath.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.LivingEntity;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Polymorphic extension point implemented by entity renderer mixins so {@code LivingEntityRendererMixin}
- * stays mob-agnostic as new custom mob models and GeckoLib renderers are added.
+ * stays mob-agnostic as new GeckoLib or custom mob renderers are added.
  */
 public interface CustomMobRendererHook {
 
@@ -26,14 +24,5 @@ public interface CustomMobRendererHook {
             int packedLight
     ) {
         return false;
-    }
-
-    /**
-     * Returns an alternative vanilla {@link EntityModel} to swap in for the duration of a single render call,
-     * or {@code null} to keep the renderer's default model.
-     */
-    @Nullable
-    default EntityModel<?> isdeath$getReplacementModel(LivingEntity entity) {
-        return null;
     }
 }

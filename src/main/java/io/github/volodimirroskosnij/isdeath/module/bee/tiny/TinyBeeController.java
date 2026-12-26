@@ -62,6 +62,13 @@ public final class TinyBeeController {
 
     public static void onAttach(Bee bee, CompoundTag state, boolean initialSpawn) {
         TinySwarmHiveManager.ensureSwarmId(state, bee.getRandom());
+
+        // Ensure converted/replenished tiny bees never drift back into baby/full-size state
+        if (bee.isBaby()) {
+            bee.setAge(0);
+            bee.setBaby(false);
+            bee.refreshDimensions();
+        }
         if (bee.level() instanceof ServerLevel serverLevel) {
             if (initialSpawn || TinySwarmHiveManager.getBoundHivePos(state) != null) {
                 TinySwarmHiveManager.tryBindInitialHive(serverLevel, bee, state);
@@ -79,7 +86,7 @@ public final class TinyBeeController {
         if (candidate instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;
         }
-        if (TinyBeeModule.isTinyBee(candidate) || PufikBeeModule.isPufikBee(candidate)) {
+        if (candidate instanceof Bee) {
             return false;
         }
         // Never chase or attack targets inside water, lava, or powder snow
@@ -120,6 +127,13 @@ public final class TinyBeeController {
         }
 
         TinySwarmHiveManager.ensureSwarmId(state, bee.getRandom());
+
+        // Ensure converted/replenished tiny bees never drift back into baby/full-size state
+        if (bee.isBaby()) {
+            bee.setAge(0);
+            bee.setBaby(false);
+            bee.refreshDimensions();
+        }
 
         // Maintain angry red eyes and clamp HP to tiny max health
         if (bee.getRemainingPersistentAngerTime() < 40) {
@@ -258,6 +272,7 @@ public final class TinyBeeController {
             previous.onCleanup(target, data.isdeath$getModuleState());
         }
         if (target.isBaby()) {
+            target.setAge(0);
             target.setBaby(false);
         }
 
@@ -273,6 +288,7 @@ public final class TinyBeeController {
         }
         tinyModule.onAttach(target, targetState, true);
         data.isdeath$setAiApplied(true);
+        target.refreshDimensions();
 
         level.playSound(null, target.blockPosition(), SoundEvents.BEE_LOOP_AGGRESSIVE,
                 SoundSource.HOSTILE, 0.7f, 1.85f);

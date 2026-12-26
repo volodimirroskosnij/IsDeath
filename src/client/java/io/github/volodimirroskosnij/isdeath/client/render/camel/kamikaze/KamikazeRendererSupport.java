@@ -50,6 +50,6 @@ public final class KamikazeRendererSupport {
     }
 
     public static float clampHeadYaw(float netHeadYaw) {
-        return Mth.clamp(netHeadYaw, -MAX_HEAD_YAW_DEGREES, MAX_HEAD_YAW_DEGREES);
+        return Mth.clamp(Mth.wrapDegrees(netHeadYaw), -MAX_HEAD_YAW_DEGREES, MAX_HEAD_YAW_DEGREES);
     }
 }

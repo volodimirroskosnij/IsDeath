@@ -281,6 +281,8 @@ public final class TinySwarmHiveManager {
         MobModule registered = ModuleRegistry.get(TinyBeeModule.ID);
         MobModule tinyModule = registered != null ? registered : new TinyBeeModule();
 
+        child.setAge(0);
+        child.setBaby(false);
         child.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, parent.getRandom().nextFloat() * 360.0f, 0.0f);
         UUID swarmId = ensureSwarmId(parentState, parent.getRandom());
 
@@ -290,10 +292,14 @@ public final class TinySwarmHiveManager {
         bindToHive(child, childState, hivePos, swarmId);
         tinyModule.onAttach(child, childState, true);
         childData.isdeath$setAiApplied(true);
+        child.refreshDimensions();
 
         if (!level.addFreshEntity(child)) {
             return false;
         }
+        // Re-sync module ID after adding to world so clients always receive the 0.35x scale cleanly
+        childData.isdeath$setModuleId(TinyBeeModule.ID);
+        child.refreshDimensions();
 
         cooldowns.put(hivePos.immutable(), now);
         invalidateHiveCountCache(level, hivePos);

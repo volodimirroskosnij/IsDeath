@@ -142,11 +142,11 @@ public final class MoleRendererSupport {
     }
 
     public static float clampHeadYaw(float netHeadYaw) {
-        return Mth.clamp(netHeadYaw, -MAX_HEAD_YAW_DEGREES, MAX_HEAD_YAW_DEGREES);
+        return Mth.clamp(Mth.wrapDegrees(netHeadYaw), -MAX_HEAD_YAW_DEGREES, MAX_HEAD_YAW_DEGREES);
     }
 
     public static float clampHeadPitch(float headPitch) {
-        return Mth.clamp(headPitch, -MAX_HEAD_PITCH_DEGREES, MAX_HEAD_PITCH_DEGREES);
+        return Mth.clamp(Mth.wrapDegrees(headPitch), -MAX_HEAD_PITCH_DEGREES, MAX_HEAD_PITCH_DEGREES);
     }
 
     public static int getTextureVariantCount() {

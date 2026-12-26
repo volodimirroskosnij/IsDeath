@@ -35,16 +35,11 @@ public final class MoleMiningController {
     public static final int WALL_SCAN_CACHE_TTL_TICKS = MolePathingController.WALL_SCAN_CACHE_TTL_TICKS;
     public static final long REPROBE_AFTER_BREAK_TICKS = MolePathingController.REPROBE_AFTER_BREAK_TICKS;
 
-    static final double MAX_BREAK_REACH_SQR = MoleTunnelPlanner.MAX_BREAK_REACH_SQR;
     static final double CARVED_ASCENT_MIN_DELTA_Y = MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y;
 
     private static final int WANDER_OBSTRUCT_WINDOW_TICKS = 25;
 
     private MoleMiningController() {
-    }
-
-    static BlockPos resolveFootPos(Mob mob) {
-        return MoleTunnelPlanner.resolveFootPos(mob);
     }
 
     static MoleRuntimeState getOrCreateState(Mob mob) {
@@ -491,30 +486,5 @@ public final class MoleMiningController {
                 0.85
         );
         MoleBreakExecutor.mineBlockStep(level, mob, state, runtime, obstacle, aliveTicks);
-    }
-
-    @Nullable
-    static BlockPos findFirstBreakable(
-            ServerLevel level,
-            Mob mob,
-            List<BlockPos> candidates,
-            boolean allowProtected
-    ) {
-        return MoleTunnelPlanner.findFirstBreakable(level, mob, candidates, allowProtected);
-    }
-
-    static boolean isBreakableObstacle(ServerLevel level, Mob mob, BlockPos pos, boolean allowProtected) {
-        return MoleTunnelPlanner.isBreakableObstacle(level, mob, pos, allowProtected);
-    }
-
-    static boolean mineBlockStep(
-            ServerLevel level,
-            Mob mob,
-            CompoundTag state,
-            MoleRuntimeState runtime,
-            BlockPos targetPos,
-            long aliveTicks
-    ) {
-        return MoleBreakExecutor.mineBlockStep(level, mob, state, runtime, targetPos, aliveTicks);
     }
 }

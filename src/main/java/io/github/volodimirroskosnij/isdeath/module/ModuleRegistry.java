@@ -4,6 +4,9 @@ import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
+import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
+import io.github.volodimirroskosnij.isdeath.module.llama.minigun.MinigunLlamaModule;
+import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.mole.MoleModule;
 import java.util.ArrayList;
@@ -41,6 +44,9 @@ public final class ModuleRegistry {
         registerIfAbsent(new CamelStubModule(CamelStubModule.STUB_2_ID));
         registerIfAbsent(new TinyBeeModule());
         registerIfAbsent(new PufikBeeModule());
+        registerIfAbsent(new MinigunLlamaModule());
+        registerIfAbsent(new SurpriseLlamaModule());
+        registerIfAbsent(new LlamaStubModule(LlamaStubModule.STUB_1_ID));
     }
 
     public static void register(MobModule module) {

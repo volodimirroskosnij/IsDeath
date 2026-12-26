@@ -93,17 +93,17 @@ final class MoleOreController {
             }
         }
 
-        if (distSqr <= MoleMiningController.MAX_BREAK_REACH_SQR
-                && MoleMiningController.isBreakableObstacle(level, mob, orePos, true)) {
-            BlockPos mobPos = MoleMiningController.resolveFootPos(mob);
+        if (distSqr <= MoleTunnelPlanner.MAX_BREAK_REACH_SQR
+                && MoleTunnelPlanner.isBreakableObstacle(level, mob, orePos, true)) {
+            BlockPos mobPos = MoleTunnelPlanner.resolveFootPos(mob);
             Direction dir = MoleNavigationHelper.chooseCardinalWithHysteresis(
                     ox - mob.getX(), oz - mob.getZ(), runtime.lockedTunnelDir);
             double deltaY = oy - mob.getY();
-            boolean blockedFront = MoleMiningController.findFirstBreakable(
+            boolean blockedFront = MoleTunnelPlanner.findFirstBreakable(
                     level,
                     mob,
-                    MoleMiningController.buildTargetTunnelCandidates(
-                            mobPos, dir.getStepX(), dir.getStepZ(), deltaY, distSqr, false),
+                    MoleTunnelPlanner.buildTargetTunnelCandidates(
+                            mobPos, dir.getStepX(), dir.getStepZ(), deltaY, distSqr, false, true),
                     false
             ) != null;
             boolean inDirectReachWithoutWall = !blockedFront
@@ -114,7 +114,7 @@ final class MoleOreController {
             if (inDirectReachWithoutWall) {
                 mob.getNavigation().stop();
                 runtime.activelyTunneling = true;
-                boolean broke = MoleMiningController.mineBlockStep(level, mob, state, runtime, orePos, aliveTicks);
+                boolean broke = MoleBreakExecutor.mineBlockStep(level, mob, state, runtime, orePos, aliveTicks);
                 if (broke) {
                     runtime.activeVeinBlocksBroken++;
                     advanceOreVeinTarget(level, mob, runtime, orePos);

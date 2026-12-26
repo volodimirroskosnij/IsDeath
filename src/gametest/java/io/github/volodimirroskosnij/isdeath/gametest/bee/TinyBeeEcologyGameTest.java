@@ -2,6 +2,7 @@ package io.github.volodimirroskosnij.isdeath.gametest.bee;
 
 import io.github.volodimirroskosnij.isdeath.gametest.common.IsDeathTestHelper;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
+import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
@@ -122,6 +123,8 @@ public final class TinyBeeEcologyGameTest {
         Bee tinyA = BeeTestHelper.spawnTiny(level, base.getX() + 0.5, base.getY() + 1.5, base.getZ() + 0.5);
         Bee tinyB = BeeTestHelper.spawnTiny(level, base.getX() + 2.0, base.getY() + 1.5, base.getZ() + 0.5);
         Bee pufik = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 1.5, base.getZ() + 2.5);
+        Bee vanillaBee = BeeTestHelper.spawnBee(
+                level, base.getX() + 1.5, base.getY() + 1.5, base.getZ() + 2.0, null, false);
         ArmorStand stand = EntityType.ARMOR_STAND.create(level);
         if (stand == null) {
             throw new IllegalStateException("Failed to create ArmorStand");
@@ -140,7 +143,8 @@ public final class TinyBeeEcologyGameTest {
                 GameType.SURVIVAL, true);
 
         Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
-                level, placed, prevDiff, List.of(tinyA, tinyB, pufik, stand), server, new AABB(base).inflate(14.0));
+                level, placed, prevDiff, List.of(tinyA, tinyB, pufik, vanillaBee, stand),
+                server, new AABB(base).inflate(14.0));
 
         ServerPlayer creative = creativeBot.asServerPlayer();
         ServerPlayer spectator = spectatorBot.asServerPlayer();
@@ -150,11 +154,12 @@ public final class TinyBeeEcologyGameTest {
                 !TinyBeeController.isValidAttackTarget(tinyA, tinyA)
                         && !TinyBeeController.isValidAttackTarget(tinyA, tinyB)
                         && !TinyBeeController.isValidAttackTarget(tinyA, pufik)
+                        && !TinyBeeController.isValidAttackTarget(tinyA, vanillaBee)
                         && !TinyBeeController.isValidAttackTarget(tinyA, stand)
                         && !TinyBeeController.isValidAttackTarget(tinyA, creative)
                         && !TinyBeeController.isValidAttackTarget(tinyA, spectator)
                         && TinyBeeController.isValidAttackTarget(tinyA, survival),
-                "Tiny Bee target filter must exclude self/Tiny/Pufik/ArmorStand/Creative/Spectator and accept Survival",
+                "Tiny Bee target filter must exclude self/bees/ArmorStand/Creative/Spectator and accept Survival",
                 doCleanup);
 
         doCleanup.run();
@@ -506,6 +511,77 @@ public final class TinyBeeEcologyGameTest {
                         && hardPoison.getDuration() == TinyBeeController.POISON_DURATION_TICKS_HARD,
                 "Peaceful must apply no poison and Hard must apply 160-tick poison: peaceful="
                         + poisonedInPeaceful + " hard=" + hardPoison,
+                doCleanup);
+
+        doCleanup.run();
+        helper.succeed();
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "tiny_hive_replenish_and_baby_scale_sync",
+            timeoutTicks = 80)
+    public void hiveReplenishedAndBabyConvertedTinyBeesAlwaysKeep035ScaleAndSyncedModule(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        Difficulty prevDiff = server.getWorldData().getDifficulty();
+        server.setDifficulty(Difficulty.NORMAL, true);
+
+        BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
+        List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.buildSealedArena(level, placed, base, -4, 8, -1, 6, -4, 4, Blocks.STONE.defaultBlockState());
+        BlockPos hive = base.offset(0, 1, 0);
+        level.setBlock(hive, Blocks.BEEHIVE.defaultBlockState(), 3);
+        placed.add(hive);
+
+        Bee founder = BeeTestHelper.spawnTiny(level, hive.getX() + 1.5, hive.getY() + 0.5, hive.getZ() + 0.5);
+        CompoundTag founderState = ((IsDeathMobData) founder).isdeath$getModuleState();
+
+        // Spawn a baby bee right next to the hive (reproduces Spawn Egg click on existing bee)
+        Bee babyBee = EntityType.BEE.create(level);
+        if (babyBee == null) {
+            throw new IllegalStateException("Failed to create Baby Bee");
+        }
+        babyBee.setBaby(true);
+        babyBee.moveTo(hive.getX() + 2.5, hive.getY() + 0.5, hive.getZ() + 0.5, 0.0f, 0.0f);
+        level.addFreshEntity(babyBee);
+
+        Runnable doCleanup = () -> {
+            List<Bee> allBees = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(24.0));
+            IsDeathTestHelper.cleanup(level, placed, prevDiff, new ArrayList<>(allBees),
+                    server, new AABB(base).inflate(24.0));
+        };
+
+        // 1. Hive replenishment spawns a non-baby Tiny Bee at exact 0.35x dimensions (~0.245 x 0.21)
+        TinySwarmHiveManager.resetHiveCooldownForTests(level, hive);
+        boolean replenished = TinySwarmHiveManager.tryReplenishAtHive(level, founder, hive, founderState);
+        List<Bee> children = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(12.0),
+                b -> b != founder && b != babyBee && TinyBeeModule.isTinyBee(b));
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                replenished && children.size() == 1,
+                "Expected hive replenishment to spawn 1 Tiny Bee child, got " + children.size(),
+                doCleanup);
+
+        Bee child = children.get(0);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                !child.isBaby()
+                        && ModuleRegistry.getActiveModule(child) instanceof TinyBeeModule
+                        && TinyBeeModule.ID.equals(((IsDeathMobData) child).isdeath$getModuleId())
+                        && Math.abs(child.getBbWidth() - 0.7f * TinyBeeModule.SCALE) < 0.02f
+                        && Math.abs(child.getBbHeight() - 0.6f * TinyBeeModule.SCALE) < 0.02f,
+                "Hive-replenished Tiny Bee must be adult 0.35x scale: baby=" + child.isBaby()
+                        + " w=" + child.getBbWidth() + " h=" + child.getBbHeight(),
+                doCleanup);
+
+        // 2. Contagion converts the baby bee into an adult 0.35x Tiny Bee (never stuck at 1.0x!)
+        int converted = TinyBeeController.spreadContagion(level, founder, founderState);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                converted == 1
+                        && !babyBee.isBaby()
+                        && ModuleRegistry.getActiveModule(babyBee) instanceof TinyBeeModule
+                        && TinyBeeModule.ID.equals(((IsDeathMobData) babyBee).isdeath$getModuleId())
+                        && Math.abs(babyBee.getBbWidth() - 0.7f * TinyBeeModule.SCALE) < 0.02f
+                        && Math.abs(babyBee.getBbHeight() - 0.6f * TinyBeeModule.SCALE) < 0.02f,
+                "Baby bee converted by contagion must mature and scale to 0.35x: conv=" + converted
+                        + " baby=" + babyBee.isBaby() + " w=" + babyBee.getBbWidth() + " h=" + babyBee.getBbHeight(),
                 doCleanup);
 
         doCleanup.run();

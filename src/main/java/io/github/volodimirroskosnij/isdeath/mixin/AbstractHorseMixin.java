@@ -15,6 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractHorse.class)
 public abstract class AbstractHorseMixin {
 
+    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlHorsePushable(CallbackInfoReturnable<Boolean> cir) {
+        Mob self = (Mob) (Object) this;
+        MobModule module = ModuleRegistry.getActiveModule(self);
+        if (module != null && !module.isPushableByEntities(self)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "isSaddleable", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlSaddleable(CallbackInfoReturnable<Boolean> cir) {
         Mob self = (Mob) (Object) this;

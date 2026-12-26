@@ -20,6 +20,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public abstract class EntityMixin {
 
+    @Inject(method = "push(DDD)V", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlImpulsePush(double x, double y, double z, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToKnockback(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlCollisionPush(Entity other, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.isPushableByEntities(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
     @Inject(method = "isPushedByFluid", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlFluidCurrentPush(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
@@ -94,6 +114,16 @@ public abstract class EntityMixin {
                 if (adjusted != vanilla) {
                     cir.setReturnValue(adjusted);
                 }
+            }
+        }
+    }
+
+    @Inject(method = "canAddPassenger", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlPassengerAcceptance(Entity passenger, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.canAcceptPassenger(mob, passenger)) {
+                cir.setReturnValue(false);
             }
         }
     }

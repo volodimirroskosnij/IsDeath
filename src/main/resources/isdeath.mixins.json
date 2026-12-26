@@ -10,6 +10,7 @@
     "EntityMixin",
     "LivingEntityAccessor",
     "LivingEntityMixin",
+    "LlamaSpitMixin",
     "MobMixin",
     "PlayerMixin",
     "PowderSnowBlockMixin",

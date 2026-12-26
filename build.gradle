@@ -55,6 +55,15 @@ fabricApi {
     }
 }
 
+tasks.register('cleanGameTestWorld', Delete) {
+    delete layout.buildDirectory.dir('run/gameTest/world')
+    delete layout.buildDirectory.dir('run/gameTest/random_png')
+}
+
+tasks.matching { it.name == 'runGameTest' }.configureEach {
+    dependsOn tasks.named('cleanGameTestWorld')
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
