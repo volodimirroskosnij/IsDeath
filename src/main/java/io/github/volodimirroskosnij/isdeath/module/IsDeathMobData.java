@@ -47,4 +47,8 @@ public interface IsDeathMobData {
 
     default void isdeath$setActionFlags(byte flags) {
     }
+
+    default boolean isdeath$isModuleIdDataKey(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
+        return false;
+    }
 }

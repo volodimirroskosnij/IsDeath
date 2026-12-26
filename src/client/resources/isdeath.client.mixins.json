@@ -4,7 +4,10 @@
   "package": "io.github.volodimirroskosnij.isdeath.client.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
+    "BeeModelAccessor",
+    "BeeRendererMixin",
     "CamelRendererMixin",
+    "EntityRendererAccessor",
     "LivingEntityRendererMixin",
     "ZombieRendererMixin"
   ],

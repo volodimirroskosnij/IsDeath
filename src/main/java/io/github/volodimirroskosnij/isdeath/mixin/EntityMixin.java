@@ -1,9 +1,13 @@
 package io.github.volodimirroskosnij.isdeath.mixin;
 
+import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -63,6 +67,46 @@ public abstract class EntityMixin {
             if (module != null && module.isImmuneToPowderSnowFreezeAndSlow(mob)) {
                 ci.cancel();
             }
+        }
+    }
+
+    @Inject(method = "getDimensions", at = @At("RETURN"), cancellable = true)
+    private void isdeath$scaleDimensions(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                float w = module.getWidthScale(mob);
+                float h = module.getHeightScale(mob);
+                if (w != 1.0f || h != 1.0f) {
+                    cir.setReturnValue(cir.getReturnValue().scale(w, h));
+                }
+            }
+        }
+    }
+
+    @Inject(method = "getPassengersRidingOffset", at = @At("RETURN"), cancellable = true)
+    private void isdeath$adjustPassengersRidingOffset(CallbackInfoReturnable<Double> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                double vanilla = cir.getReturnValueD();
+                double adjusted = module.adjustPassengersRidingOffset(mob, vanilla);
+                if (adjusted != vanilla) {
+                    cir.setReturnValue(adjusted);
+                }
+            }
+        }
+    }
+
+    @Inject(
+            method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V",
+            at = @At("TAIL")
+    )
+    private void isdeath$refreshDimensionsOnModuleSync(EntityDataAccessor<?> key, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob
+                && mob instanceof IsDeathMobData data
+                && data.isdeath$isModuleIdDataKey(key)) {
+            mob.refreshDimensions();
         }
     }
 }

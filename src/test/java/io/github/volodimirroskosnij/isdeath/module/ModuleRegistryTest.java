@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
+import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
@@ -30,7 +32,7 @@ class ModuleRegistryTest {
     }
 
     @Test
-    void registersDefaultZombieAndCamelModulesInOrder() {
+    void registersDefaultZombieCamelAndBeeModulesInOrder() {
         assertEquals(
                 List.of(
                         MoleModule.ID,
@@ -38,7 +40,9 @@ class ModuleRegistryTest {
                         ZombieStubModule.STUB_2_ID,
                         KamikazeModule.ID,
                         CamelStubModule.STUB_1_ID,
-                        CamelStubModule.STUB_2_ID
+                        CamelStubModule.STUB_2_ID,
+                        TinyBeeModule.ID,
+                        PufikBeeModule.ID
                 ),
                 List.copyOf(ModuleRegistry.getAllIds())
         );
@@ -49,6 +53,8 @@ class ModuleRegistryTest {
         MobModule kamikaze = ModuleRegistry.get(KamikazeModule.ID);
         MobModule camelStub1 = ModuleRegistry.get(CamelStubModule.STUB_1_ID);
         MobModule camelStub2 = ModuleRegistry.get(CamelStubModule.STUB_2_ID);
+        MobModule tinyBee = ModuleRegistry.get(TinyBeeModule.ID);
+        MobModule pufikBee = ModuleRegistry.get(PufikBeeModule.ID);
 
         assertNotNull(mole);
         assertNotNull(zombieStub1);
@@ -56,6 +62,8 @@ class ModuleRegistryTest {
         assertNotNull(kamikaze);
         assertNotNull(camelStub1);
         assertNotNull(camelStub2);
+        assertNotNull(tinyBee);
+        assertNotNull(pufikBee);
 
         assertEquals("module.isdeath.mole", mole.getTranslationKey());
         assertEquals("module.isdeath.zombie.stub.1", zombieStub1.getTranslationKey());
@@ -63,6 +71,8 @@ class ModuleRegistryTest {
         assertEquals("module.isdeath.kamikaze", kamikaze.getTranslationKey());
         assertEquals("module.isdeath.camel.stub.1", camelStub1.getTranslationKey());
         assertEquals("module.isdeath.camel.stub.2", camelStub2.getTranslationKey());
+        assertEquals("module.isdeath.tiny", tinyBee.getTranslationKey());
+        assertEquals("module.isdeath.pufik", pufikBee.getTranslationKey());
 
         assertFalse(mole.shouldResetVanillaAi());
         assertFalse(zombieStub1.shouldResetVanillaAi());
@@ -70,6 +80,8 @@ class ModuleRegistryTest {
         assertFalse(kamikaze.shouldResetVanillaAi());
         assertFalse(camelStub1.shouldResetVanillaAi());
         assertFalse(camelStub2.shouldResetVanillaAi());
+        assertTrue(tinyBee.shouldResetVanillaAi());
+        assertTrue(pufikBee.shouldResetVanillaAi());
     }
 
     @Test

@@ -8,12 +8,16 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -69,6 +73,9 @@ public abstract class MobMixin implements IsDeathMobData {
     private transient MobModule isdeath$cachedModule;
     @Unique
     private transient int isdeath$cachedModuleGeneration = -1;
+    @Unique
+    @Nullable
+    private transient String isdeath$cachedClientModuleId;
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void isdeath$defineSyncedModuleData(CallbackInfo ci) {
@@ -190,6 +197,59 @@ public abstract class MobMixin implements IsDeathMobData {
         }
     }
 
+    @Inject(
+            method = "interact",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/Mob;mobInteract("
+                            + "Lnet/minecraft/world/entity/player/Player;"
+                            + "Lnet/minecraft/world/InteractionHand;)"
+                            + "Lnet/minecraft/world/InteractionResult;"
+            ),
+            cancellable = true
+    )
+    private void isdeath$handleModuleInteract(
+            Player player,
+            InteractionHand hand,
+            CallbackInfoReturnable<InteractionResult> cir
+    ) {
+        Mob self = (Mob) (Object) this;
+        MobModule module = ModuleRegistry.getActiveModule(self);
+        if (module != null) {
+            InteractionResult result = module.onPlayerInteract(self, player, hand);
+            if (result != null) {
+                if (result.consumesAction()) {
+                    self.gameEvent(GameEvent.ENTITY_INTERACT, player);
+                }
+                cir.setReturnValue(result);
+            }
+        }
+    }
+
+    @Inject(method = "getControllingPassenger", at = @At("HEAD"), cancellable = true)
+    private void isdeath$customControllingPassenger(CallbackInfoReturnable<LivingEntity> cir) {
+        Mob self = (Mob) (Object) this;
+        MobModule module = ModuleRegistry.getActiveModule(self);
+        if (module != null) {
+            LivingEntity controller = module.getCustomControllingPassenger(self);
+            if (controller != null) {
+                cir.setReturnValue(controller);
+            }
+        }
+    }
+
+    @Inject(method = "setTarget", at = @At("HEAD"), cancellable = true)
+    private void isdeath$blockPeacefulTarget(@Nullable LivingEntity target, CallbackInfo ci) {
+        if (target == null) {
+            return;
+        }
+        Mob self = (Mob) (Object) this;
+        MobModule module = ModuleRegistry.getActiveModule(self);
+        if (module != null && module.blocksTargetAcquisition(self)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "dropCustomDeathLoot", at = @At("TAIL"))
     private void isdeath$dropModuleDeathLoot(
             DamageSource source,
@@ -239,19 +299,33 @@ public abstract class MobMixin implements IsDeathMobData {
         this.isdeath$cachedModuleGeneration = -1;
         isdeath$syncModuleId(this.isdeath$moduleId);
         isdeath$setActionFlags((byte) 0);
+        ((Mob) (Object) this).refreshDimensions();
     }
 
     @Override
     @Nullable
     public MobModule isdeath$resolveActiveModule(Mob mob) {
+        int currentGen = ModuleRegistry.getGeneration();
         if (mob.level().isClientSide) {
-            MobModule module = ModuleRegistry.get(isdeath$getModuleId());
-            return module != null && module.supports(mob) ? module : null;
+            String synced = mob.getEntityData().get(ISDEATH_DATA_MODULE_ID);
+            if (synced.isEmpty()) {
+                this.isdeath$cachedClientModuleId = "";
+                this.isdeath$cachedModule = null;
+                this.isdeath$cachedModuleGeneration = currentGen;
+                return null;
+            }
+            if (this.isdeath$cachedModuleGeneration != currentGen
+                    || !synced.equals(this.isdeath$cachedClientModuleId)) {
+                MobModule resolved = ModuleRegistry.get(synced);
+                this.isdeath$cachedClientModuleId = synced;
+                this.isdeath$cachedModule = resolved != null && resolved.supports(mob) ? resolved : null;
+                this.isdeath$cachedModuleGeneration = currentGen;
+            }
+            return this.isdeath$cachedModule;
         }
         if (this.isdeath$moduleId == null) {
             return null;
         }
-        int currentGen = ModuleRegistry.getGeneration();
         if (this.isdeath$cachedModuleGeneration != currentGen) {
             this.isdeath$cachedModule = ModuleRegistry.get(this.isdeath$moduleId);
             this.isdeath$cachedModuleGeneration = currentGen;
@@ -319,5 +393,10 @@ public abstract class MobMixin implements IsDeathMobData {
         if (self.getEntityData().get(ISDEATH_DATA_ACTION_FLAGS) != flags) {
             self.getEntityData().set(ISDEATH_DATA_ACTION_FLAGS, flags);
         }
+    }
+
+    @Override
+    public boolean isdeath$isModuleIdDataKey(EntityDataAccessor<?> key) {
+        return ISDEATH_DATA_MODULE_ID.equals(key);
     }
 }

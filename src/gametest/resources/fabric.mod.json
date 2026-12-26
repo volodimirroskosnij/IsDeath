@@ -6,6 +6,10 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
+      "io.github.volodimirroskosnij.isdeath.gametest.bee.BeeModuleGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.bee.TinyBeeEcologyGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.bee.PufikBeeSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.bee.BeeStressGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.CamelModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeAnimationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeGameTest",

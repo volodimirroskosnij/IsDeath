@@ -1,5 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.module;
 
+import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
+import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
@@ -37,6 +39,8 @@ public final class ModuleRegistry {
         registerIfAbsent(new KamikazeModule());
         registerIfAbsent(new CamelStubModule(CamelStubModule.STUB_1_ID));
         registerIfAbsent(new CamelStubModule(CamelStubModule.STUB_2_ID));
+        registerIfAbsent(new TinyBeeModule());
+        registerIfAbsent(new PufikBeeModule());
     }
 
     public static void register(MobModule module) {

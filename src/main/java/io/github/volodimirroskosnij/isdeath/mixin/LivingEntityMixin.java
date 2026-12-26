@@ -3,12 +3,17 @@ package io.github.volodimirroskosnij.isdeath.mixin;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,6 +26,18 @@ public abstract class LivingEntityMixin {
 
     @Unique
     private boolean isdeath$cleanedUp;
+
+    @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
+    private void isdeath$allowTinyBeeUndeadPoison(
+            MobEffectInstance effectInstance,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (effectInstance != null
+                && effectInstance.getEffect() == MobEffects.POISON
+                && TinyBeeController.isBypassingUndeadPoisonImmunity()) {
+            cir.setReturnValue(true);
+        }
+    }
 
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     private void isdeath$interceptHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
@@ -110,6 +127,27 @@ public abstract class LivingEntityMixin {
                 if (adjusted != vanilla) {
                     cir.setReturnValue(adjusted);
                 }
+            }
+        }
+    }
+
+    @Inject(method = "tickRidden", at = @At("HEAD"))
+    private void isdeath$tickRiddenMount(Player rider, Vec3 travelVector, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                module.tickRiddenMount(mob, rider, travelVector);
+            }
+        }
+    }
+
+    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+    private void isdeath$handleRiddenTravel(Vec3 travelVector, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob && mob.isVehicle()
+                && mob.getControllingPassenger() instanceof Player rider) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.handleRiddenTravel(mob, rider, travelVector)) {
+                ci.cancel();
             }
         }
     }

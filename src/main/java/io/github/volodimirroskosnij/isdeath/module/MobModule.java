@@ -1,12 +1,16 @@
 package io.github.volodimirroskosnij.isdeath.module;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -190,5 +194,98 @@ public interface MobModule {
     }
 
     default void onCustomDeathLoot(Mob mob, DamageSource source, int lootingLevel, boolean hitByPlayer) {
+    }
+
+    /**
+     * Horizontal bounding-box and visual render scale multiplier for this mob.
+     */
+    default float getWidthScale(Mob mob) {
+        return 1.0f;
+    }
+
+    /**
+     * Vertical bounding-box, eye-height, and visual render scale multiplier for this mob.
+     */
+    default float getHeightScale(Mob mob) {
+        return 1.0f;
+    }
+
+    /**
+     * Client shadow-radius multiplier for this mob (defaults to {@link #getWidthScale(Mob)}).
+     */
+    default float getShadowScale(Mob mob) {
+        return getWidthScale(mob);
+    }
+
+    /**
+     * Adjusts passenger seat height above the mob's feet.
+     */
+    default double adjustPassengersRidingOffset(Mob mob, double vanillaOffset) {
+        return vanillaOffset;
+    }
+
+    /**
+     * Returns {@code true} when this mob is permanently peaceful and must reject combat targets and anger.
+     */
+    default boolean blocksTargetAcquisition(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Handles custom player right-click interaction on this mob; return {@code null} for vanilla behavior.
+     */
+    @Nullable
+    default InteractionResult onPlayerInteract(Mob mob, Player player, InteractionHand hand) {
+        return null;
+    }
+
+    /**
+     * Returns a custom controlling passenger (e.g. for rideable non-horse flying mounts), or {@code null} for vanilla.
+     */
+    @Nullable
+    default LivingEntity getCustomControllingPassenger(Mob mob) {
+        return null;
+    }
+
+    /**
+     * Runs each tick while ridden by a controlling player (rotation sync, no-gravity, fall-damage reset).
+     */
+    default void tickRiddenMount(Mob mob, Player rider, Vec3 travelVector) {
+    }
+
+    /**
+     * Executes custom ridden travel physics (e.g. 3D flight). Return {@code true} to cancel vanilla travel.
+     */
+    default boolean handleRiddenTravel(Mob mob, Player rider, Vec3 travelVector) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} to prevent a Bee from losing its stinger and dying after stinging.
+     */
+    default boolean preventsBeeStingLoss(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} to prevent a Bee from trying to enter beehives.
+     */
+    default boolean preventsBeeHiveEntry(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Intercepts {@code Bee.doHurtTarget}; return {@code null} for vanilla sting, or the attack result boolean.
+     */
+    @Nullable
+    default Boolean handleCustomBeeAttack(Mob mob, Entity target) {
+        return null;
+    }
+
+    /**
+     * Returns {@code true} when this mob cannot be converted into a Tiny Bee by the Tiny Bee swarm aura.
+     */
+    default boolean isImmuneToTinyBeeConversion(Mob mob) {
+        return false;
     }
 }

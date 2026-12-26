@@ -13,12 +13,13 @@ flowchart TD
     Service --> Data["IsDeathMobData (NBT + SynchedEntityData)"]
 
     Data --> ServerMixins["Серверные Mixins (Mob, LivingEntity, Entity, Zombie, Camel, ...)"]
-    ServerMixins --> ActiveModule["Активный MobModule (MoleModule / KamikazeModule / Stub)"]
+    ServerMixins --> ActiveModule["Активный MobModule (Mole / Kamikaze / TinyBee / PufikBee / Stub)"]
     ActiveModule --> Controllers["Контроллеры поведения и RuntimeState"]
 
-    Data -->|SynchedEntityData| ClientHooks["LivingEntityRendererMixin -> CustomMobRendererHook"]
+    Data -->|SynchedEntityData| ClientHooks["LivingEntityRendererMixin -> CustomMobRendererHook + scale"]
     ClientHooks --> MoleRender["ZombieRendererMixin -> MoleZombieGeoRenderer (GeckoLib 4)"]
     ClientHooks --> KamikazeRender["CamelRendererMixin -> KamikazeCamelGeoRenderer (GeckoLib 4)"]
+    ClientHooks --> BeeRender["BeeRendererMixin -> PufikSaddleLayer (BeeModel.bone)"]
 ```
 
 ## 2. Ключевые подсистемы
@@ -52,12 +53,18 @@ flowchart TD
 - **`KamikazeExplosionHelper`** — расчёт и выполнение взрыва (`5× TNT` во сне / `10× кристаллов Энда` в активном состоянии).
 - **`KamikazeRuntimeState`** — фаза, таймеры прыжка и полёта без гравитации, целевой вектор.
 
-### 2.5. Клиентский конвейер рендеринга (`src/client/`)
+### 2.5. Модули Пчёл (`module/bee/`)
+- **`BeeModule`** — общая база и утилиты избегания жидкостей (`WATER`, `LAVA`, `POWDER_SNOW`).
+- **Малютка (`module/bee/tiny/`):** `TinyBeeModule`, `TinyBeeController`, `TinySwarmHiveManager` (`O(1)`-кэш численности ульев до 25, поводок 28 блоков, пополнение при близости игрока, бездомная стая и переселение), `TinyBeeAttackGoal`, `TinyBeeWanderGoal`, пробитие иммунитета нежити к `POISON` через thread-local в `LivingEntityMixin`.
+- **Пуфик (`module/bee/pufik/`):** `PufikBeeModule`, `PufikBeeController` (3D-полёт, синхронизированное покачивание на седле, приручение 1–10 цветами, ломка `#minecraft:leaves`), `PufikRuntimeState`, `PufikFleeTinyBeesGoal`, `PufikFollowOwnerGoal`, `PufikFlockGoal`, `PufikBeeWanderGoal`.
+
+### 2.6. Клиентский конвейер рендеринга (`src/client/`)
 Клиент изолирован в отдельном source set (`loom.splitEnvironmentSourceSets()`):
 - **`CustomMobRendererHook`** — полиморфный интерфейс, который реализуют клиентские Mixin-ы рендереров конкретных мобов (`ZombieRendererMixin`, `CamelRendererMixin`).
-- **`LivingEntityRendererMixin`** — единственный общий перехватчик `LivingEntityRenderer.render(...)`. Он не знает о Кроте или Камикадзе: просто проверяет `this instanceof CustomMobRendererHook` и делегирует кастомный рендер или подмену модели.
+- **`LivingEntityRendererMixin`** — общий перехватчик `LivingEntityRenderer.render(...)` и `scale(...)`: делегирует кастомный рендер/подмену модели и применяет масштаб модели и радиуса тени из `MobModule`.
 - **Крот (GeckoLib 4):** `ZombieRendererMixin` делегирует рендер в `MoleZombieGeoRenderer` (`GeoReplacedEntityRenderer<Zombie, MoleZombieGeoAnimatable>`) с сохранением всех 3 UUID-текстур (`undeadminer_a/b/c`), слоем свечения фонаря (`MoleHeadlampGeoLayer`), слоем удержания кирки (`MoleHeldItemGeoLayer`) и 6 анимациями (`idle`, `walk`, `chase`, `mining`, `attack`, `climb`).
 - **Верблюд-камикадзе (GeckoLib 4):** `CamelRendererMixin` делегирует рендер в `KamikazeCamelGeoRenderer` (`GeoReplacedEntityRenderer<Camel, KamikazeCamelGeoAnimatable>`) с `AutoGlowingGeoLayer` для светящихся глаз и контроллером анимаций (`sleep`, `flight`, `anger`).
+- **Пуфик (3D-седло):** `BeeRendererMixin` добавляет `PufikSaddleLayer`, привязанный к кости `BeeModel.bone` через `BeeModelAccessor`, что синхронизирует седло с масштабом `4.0×` и покачиванием тела.
 
 ## 3. Пирамида тестирования
 
