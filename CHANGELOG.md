@@ -3,6 +3,23 @@
 Все заметные изменения проекта **Is Death** документируются в этом файле.
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версионирование следует [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2026-12-26
+
+### Added
+- Перенесена 3D-модель Зомби-Крота (`Undead Miner`) на **GeckoLib 4** (`mole_zombie.geo.json`) с полным сохранением всех 3 UUID-скинов (`undeadminer_a/b/c.png`), свечения налобного фонаря (`MoleHeadlampGeoLayer`) и удержания железной кирки в правой руке (`MoleHeldItemGeoLayer`, кость `right_hand_item`).
+- Добавлены 6 анимаций Зомби-Крота (`mole_zombie.animation.json`): `idle`, `walk`, `chase`, `mining`, `attack`, `climb` на едином контроллере `mole_main` с плавными переходами и отслеживанием взгляда головы.
+- Добавлена синхронизация серверного флага копания (`ISDEATH_DATA_ACTION_FLAGS` / `MoleModule.ACTION_FLAG_MINING`) через `SynchedEntityData` со сглаживанием между соседними блоками тоннеля.
+- Добавлено **+244 теста** для 3D-моделей и анимаций Зомби-Крота и Верблюда-камикадзе:
+  - JUnit 5 (`271` тестов): `GeoModelAndAnimationAssetTest` (реальное запекание через GeckoLib 4, UV-границы каждого куба, попиксельная проверка текстур и glowmask-ов, швы циклов, easing-функции, анатомическая целостность), `MoleAnimationStateTest` (таблица истинности из 64 состояний, 256 байт-флагов, 12k UUID) и `KamikazeAnimationStateTest`.
+  - Живые серверные GameTests (`91` тест): `MoleAnimationGameTest` (7 сценариев) и `KamikazeAnimationGameTest` (6 сценариев).
+
+### Changed
+- `ZombieRendererMixin` переведён на полиморфный `CustomMobRendererHook.isdeath$tryCustomRender` с `MoleZombieGeoRenderer` аналогично `CamelRendererMixin`.
+- Тестовый source set (`src/test`) подключён к `client` output и `com.eliotlash.mclib:mclib:20` для прямого тестирования клиентских контроллеров и реального GeckoLib-парсера.
+
+### Removed
+- Удалены устаревшие ванильные классы рендера Крота: `MoleZombieModel`, `MoleHeadlampLayer`, `AbstractZombieRendererMixin`, `LivingEntityRendererAccessor`.
+
 ## [1.13.1] - 2026-12-25
 
 ### Added

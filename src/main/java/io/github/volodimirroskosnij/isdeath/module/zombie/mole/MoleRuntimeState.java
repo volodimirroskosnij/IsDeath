@@ -53,6 +53,7 @@ final class MoleRuntimeState {
     @Nullable
     BlockPos activeBreakPos;
     int hitFeedbackCooldown;
+    long miningVisualUntilTick = -1L;
 
     long nextPlayerScanTick = -1L;
     long nextMobScanTick = -1L;

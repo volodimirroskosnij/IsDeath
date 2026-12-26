@@ -50,12 +50,12 @@ public final class KamikazeCamelGeoModel extends GeoModel<KamikazeCamelGeoAnimat
         }
         Entity entity = animationState.getData(DataTickets.ENTITY);
         if (entity instanceof Camel camel
-                && KamikazeRendererSupport.resolveVisualState(camel) == KamikazeRendererSupport.VisualState.SLEEP) {
+                && !KamikazeRendererSupport.shouldApplyHeadYaw(KamikazeRendererSupport.resolveVisualState(camel))) {
             return;
         }
         EntityModelData modelData = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
         if (modelData != null) {
-            float clampedYaw = Mth.clamp(modelData.netHeadYaw(), -35.0f, 35.0f);
+            float clampedYaw = KamikazeRendererSupport.clampHeadYaw(modelData.netHeadYaw());
             head.setRotY(head.getRotY() + clampedYaw * Mth.DEG_TO_RAD);
         }
     }

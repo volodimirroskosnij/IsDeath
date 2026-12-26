@@ -2,6 +2,7 @@ package io.github.volodimirroskosnij.isdeath.gametest.zombie.mole;
 
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.zombie.mole.MoleMiningController;
+import io.github.volodimirroskosnij.isdeath.module.zombie.mole.MoleModule;
 import io.github.volodimirroskosnij.playersim.api.BotSpawnConfig;
 import io.github.volodimirroskosnij.playersim.api.PlayerSimApi;
 import java.util.ArrayList;
@@ -72,8 +73,12 @@ public final class MoleStep4GameTest {
                 .build());
 
         final int[] ticks = new int[1];
+        final boolean[] observedMiningActionFlag = new boolean[1];
         helper.onEachTick(() -> {
             ticks[0]++;
+            if ((((IsDeathMobData) mole).isdeath$getActionFlags() & MoleModule.ACTION_FLAG_MINING) != 0) {
+                observedMiningActionFlag[0] = true;
+            }
             if (mole.getX() >= base.getX() + 5.1) {
                 // Verify 1x2 tunnel ceiling (dy = 2) stayed STONE and broken blocks dropped ZERO items
                 for (int dx = 2; dx <= 4; dx++) {
@@ -97,6 +102,12 @@ public final class MoleStep4GameTest {
                         "Expected >= 6 stone blocks broken, got " + blocksBroken, doCleanup);
                 MoleTestHelper.assertTrueWithCleanup(helper, aliveTicks > 0,
                         "Expected aliveTicks > 0 in NBT", doCleanup);
+                MoleTestHelper.assertTrueWithCleanup(helper, observedMiningActionFlag[0],
+                        "Expected synced ACTION_FLAG_MINING to be set while Mole mines stone wall", doCleanup);
+                MoleMiningController.cleanup(mole);
+                MoleTestHelper.assertTrueWithCleanup(helper,
+                        (((IsDeathMobData) mole).isdeath$getActionFlags() & MoleModule.ACTION_FLAG_MINING) == 0,
+                        "Expected synced ACTION_FLAG_MINING to clear on cleanup", doCleanup);
 
                 doCleanup.run();
                 helper.succeed();

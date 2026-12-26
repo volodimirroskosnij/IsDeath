@@ -17,7 +17,7 @@ flowchart TD
     ActiveModule --> Controllers["Контроллеры поведения и RuntimeState"]
 
     Data -->|SynchedEntityData| ClientHooks["LivingEntityRendererMixin -> CustomMobRendererHook"]
-    ClientHooks --> MoleRender["ZombieRendererMixin -> MoleZombieModel + MoleHeadlampLayer"]
+    ClientHooks --> MoleRender["ZombieRendererMixin -> MoleZombieGeoRenderer (GeckoLib 4)"]
     ClientHooks --> KamikazeRender["CamelRendererMixin -> KamikazeCamelGeoRenderer (GeckoLib 4)"]
 ```
 
@@ -56,8 +56,8 @@ flowchart TD
 Клиент изолирован в отдельном source set (`loom.splitEnvironmentSourceSets()`):
 - **`CustomMobRendererHook`** — полиморфный интерфейс, который реализуют клиентские Mixin-ы рендереров конкретных мобов (`ZombieRendererMixin`, `CamelRendererMixin`).
 - **`LivingEntityRendererMixin`** — единственный общий перехватчик `LivingEntityRenderer.render(...)`. Он не знает о Кроте или Камикадзе: просто проверяет `this instanceof CustomMobRendererHook` и делегирует кастомный рендер или подмену модели.
-- **Ванильный путь (Крот):** `ZombieRendererMixin` подменяет модель на `MoleZombieModel`, текстуру по UUID (`undeadminer_a/b/c`) и добавляет emissive-слой `MoleHeadlampLayer`.
-- **GeckoLib 4 путь (Верблюд-камикадзе):** `CamelRendererMixin` делегирует рендер в `KamikazeCamelGeoRenderer` (`GeoReplacedEntityRenderer<Camel, KamikazeCamelGeoAnimatable>`) с `AutoGlowingGeoLayer` для светящихся глаз и контроллером анимаций (`sleep`, `flight`, `anger`).
+- **Крот (GeckoLib 4):** `ZombieRendererMixin` делегирует рендер в `MoleZombieGeoRenderer` (`GeoReplacedEntityRenderer<Zombie, MoleZombieGeoAnimatable>`) с сохранением всех 3 UUID-текстур (`undeadminer_a/b/c`), слоем свечения фонаря (`MoleHeadlampGeoLayer`), слоем удержания кирки (`MoleHeldItemGeoLayer`) и 6 анимациями (`idle`, `walk`, `chase`, `mining`, `attack`, `climb`).
+- **Верблюд-камикадзе (GeckoLib 4):** `CamelRendererMixin` делегирует рендер в `KamikazeCamelGeoRenderer` (`GeoReplacedEntityRenderer<Camel, KamikazeCamelGeoAnimatable>`) с `AutoGlowingGeoLayer` для светящихся глаз и контроллером анимаций (`sleep`, `flight`, `anger`).
 
 ## 3. Пирамида тестирования
 

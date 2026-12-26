@@ -40,6 +40,10 @@ public abstract class MobMixin implements IsDeathMobData {
     private static final EntityDataAccessor<String> ISDEATH_DATA_MODULE_ID =
             SynchedEntityData.defineId(Mob.class, EntityDataSerializers.STRING);
 
+    @Unique
+    private static final EntityDataAccessor<Byte> ISDEATH_DATA_ACTION_FLAGS =
+            SynchedEntityData.defineId(Mob.class, EntityDataSerializers.BYTE);
+
     @Shadow
     @Final
     protected GoalSelector goalSelector;
@@ -68,7 +72,9 @@ public abstract class MobMixin implements IsDeathMobData {
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void isdeath$defineSyncedModuleData(CallbackInfo ci) {
-        ((Mob) (Object) this).getEntityData().define(ISDEATH_DATA_MODULE_ID, "");
+        Mob self = (Mob) (Object) this;
+        self.getEntityData().define(ISDEATH_DATA_MODULE_ID, "");
+        self.getEntityData().define(ISDEATH_DATA_ACTION_FLAGS, (byte) 0);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
@@ -232,6 +238,7 @@ public abstract class MobMixin implements IsDeathMobData {
         this.isdeath$cachedModule = null;
         this.isdeath$cachedModuleGeneration = -1;
         isdeath$syncModuleId(this.isdeath$moduleId);
+        isdeath$setActionFlags((byte) 0);
     }
 
     @Override
@@ -299,5 +306,18 @@ public abstract class MobMixin implements IsDeathMobData {
     @Override
     public void isdeath$setRuntimeData(@Nullable Object runtimeData) {
         this.isdeath$runtimeData = runtimeData;
+    }
+
+    @Override
+    public byte isdeath$getActionFlags() {
+        return ((Mob) (Object) this).getEntityData().get(ISDEATH_DATA_ACTION_FLAGS);
+    }
+
+    @Override
+    public void isdeath$setActionFlags(byte flags) {
+        Mob self = (Mob) (Object) this;
+        if (self.getEntityData().get(ISDEATH_DATA_ACTION_FLAGS) != flags) {
+            self.getEntityData().set(ISDEATH_DATA_ACTION_FLAGS, flags);
+        }
     }
 }

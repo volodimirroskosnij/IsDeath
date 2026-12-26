@@ -28,6 +28,8 @@ final class MoleBreakExecutor {
     static final int MIN_BREAK_TICKS = 2;
     static final float MAX_PROGRESS_PER_TICK = 1.0f / MIN_BREAK_TICKS;
 
+    static final int MINING_VISUAL_GRACE_TICKS = 5;
+
     private static final int HIT_FEEDBACK_INTERVAL_TICKS = 4;
 
     private MoleBreakExecutor() {
@@ -91,6 +93,8 @@ final class MoleBreakExecutor {
             clearActiveBreak(level, mob, runtime);
             return false;
         }
+
+        runtime.miningVisualUntilTick = mob.tickCount + MINING_VISUAL_GRACE_TICKS;
 
         mob.getLookControl().setLookAt(
                 runtime.activeBreakPos.getX() + 0.5,

@@ -157,6 +157,14 @@ public final class MoleMiningController {
         }
 
         MoleRuntimeState runtime = getOrCreateState(mob);
+        try {
+            tickInternal(level, mob, state, runtime);
+        } finally {
+            syncMiningVisualFlag(mob, runtime);
+        }
+    }
+
+    private static void tickInternal(ServerLevel level, Mob mob, CompoundTag state, MoleRuntimeState runtime) {
         if (!runtime.aliveTicksInitialized) {
             runtime.aliveTicks = Math.max(0L, state.getLong(NBT_ALIVE_TICKS));
             runtime.aliveTicksInitialized = true;
@@ -175,6 +183,7 @@ public final class MoleMiningController {
             runtime.lockedTunnelDir = null;
             runtime.wallSeekDir = null;
             runtime.wallSeekUntilTick = -1L;
+            runtime.miningVisualUntilTick = -1L;
             MoleBreakExecutor.clearActiveBreak(level, mob, runtime);
             return;
         }
@@ -209,8 +218,27 @@ public final class MoleMiningController {
             return;
         }
         if (data.isdeath$getRuntimeData() instanceof MoleRuntimeState runtime) {
+            runtime.miningVisualUntilTick = -1L;
             MoleBreakExecutor.clearActiveBreak(level, mob, runtime);
         }
+        clearMiningVisualFlag(data);
+    }
+
+    private static void syncMiningVisualFlag(Mob mob, MoleRuntimeState runtime) {
+        if (!(mob instanceof IsDeathMobData data)) {
+            return;
+        }
+        boolean mining = runtime.activeBreakPos != null || mob.tickCount <= runtime.miningVisualUntilTick;
+        byte current = data.isdeath$getActionFlags();
+        byte updated = mining
+                ? (byte) (current | MoleModule.ACTION_FLAG_MINING)
+                : (byte) (current & ~MoleModule.ACTION_FLAG_MINING);
+        data.isdeath$setActionFlags(updated);
+    }
+
+    private static void clearMiningVisualFlag(IsDeathMobData data) {
+        byte current = data.isdeath$getActionFlags();
+        data.isdeath$setActionFlags((byte) (current & ~MoleModule.ACTION_FLAG_MINING));
     }
 
     static boolean tickTargetedDestination(
@@ -227,6 +255,7 @@ public final class MoleMiningController {
         if (combatTarget != null
                 && mob.isWithinMeleeAttackRange(combatTarget)
                 && mob.getSensing().hasLineOfSight(combatTarget)) {
+            runtime.miningVisualUntilTick = -1L;
             MoleBreakExecutor.clearActiveBreak(level, mob, runtime);
             runtime.lockedTunnelDir = null;
             runtime.wallSeekDir = null;

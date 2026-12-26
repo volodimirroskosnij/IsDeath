@@ -40,4 +40,11 @@ public interface IsDeathMobData {
     Object isdeath$getRuntimeData();
 
     void isdeath$setRuntimeData(@Nullable Object runtimeData);
+
+    default byte isdeath$getActionFlags() {
+        return 0;
+    }
+
+    default void isdeath$setActionFlags(byte flags) {
+    }
 }

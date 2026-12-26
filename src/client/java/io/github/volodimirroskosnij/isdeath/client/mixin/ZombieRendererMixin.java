@@ -1,12 +1,11 @@
 package io.github.volodimirroskosnij.isdeath.client.mixin;
 
-import io.github.volodimirroskosnij.isdeath.client.IsDeathClient;
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.volodimirroskosnij.isdeath.client.render.CustomMobRendererHook;
-import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleHeadlampLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleRendererSupport;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.ZombieModel;
+import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleZombieGeoRenderer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ZombieRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,9 +22,8 @@ public abstract class ZombieRendererMixin implements CustomMobRendererHook {
 
     @Unique
     @Nullable
-    private ZombieModel<Zombie> isdeath$moleModel;
+    private MoleZombieGeoRenderer isdeath$moleRenderer;
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     @Inject(
             method = "<init>(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;"
                     + "Lnet/minecraft/client/model/geom/ModelLayerLocation;"
@@ -33,7 +31,7 @@ public abstract class ZombieRendererMixin implements CustomMobRendererHook {
                     + "Lnet/minecraft/client/model/geom/ModelLayerLocation;)V",
             at = @At("TAIL")
     )
-    private void isdeath$initMoleModelAndGlowLayer(
+    private void isdeath$initMoleGeoRenderer(
             EntityRendererProvider.Context context,
             ModelLayerLocation layer,
             ModelLayerLocation innerArmor,
@@ -41,18 +39,25 @@ public abstract class ZombieRendererMixin implements CustomMobRendererHook {
             CallbackInfo ci
     ) {
         if (((Object) this).getClass() == ZombieRenderer.class) {
-            this.isdeath$moleModel = new ZombieModel<>(context.bakeLayer(IsDeathClient.MOLE_MODEL_LAYER));
-            ((LivingEntityRendererAccessor) this).isdeath$addLayer(
-                    new MoleHeadlampLayer((ZombieRenderer) (Object) this));
+            this.isdeath$moleRenderer = new MoleZombieGeoRenderer(context);
         }
     }
 
     @Override
-    @Nullable
-    public EntityModel<?> isdeath$getReplacementModel(LivingEntity entity) {
-        if (this.isdeath$moleModel != null && entity instanceof Zombie zombie && MoleRendererSupport.isMole(zombie)) {
-            return this.isdeath$moleModel;
+    public boolean isdeath$tryCustomRender(
+            LivingEntity entity,
+            float entityYaw,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight
+    ) {
+        if (this.isdeath$moleRenderer != null
+                && entity instanceof Zombie zombie
+                && MoleRendererSupport.isMole(zombie)) {
+            this.isdeath$moleRenderer.render(zombie, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+            return true;
         }
-        return null;
+        return false;
     }
 }

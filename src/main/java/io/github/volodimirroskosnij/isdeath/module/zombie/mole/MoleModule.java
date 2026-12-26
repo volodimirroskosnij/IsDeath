@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
 public final class MoleModule extends ZombieModule {
 
     public static final String ID = "mole";
+    public static final byte ACTION_FLAG_MINING = 1;
 
     public static final double SPEED_BOOST_TOTAL_MULTIPLIER = 0.20;
     public static final double BASE_ATTACK_BONUS = 3.0;
