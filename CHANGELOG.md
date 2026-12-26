@@ -3,6 +3,29 @@
 Все заметные изменения проекта **Is Death** документируются в этом файле.
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версионирование следует [Semantic Versioning](https://semver.org/).
 
+## [1.16.0] - 2026-12-27
+
+### Added
+- **Модуль Лами — Мініган (`minigun`):**
+  - `100 HP` (50 сердець), вічний пасивний Резист II (`-40%` шкоди без статус-ефекту зілля), повний імунітет до відкидання та штовхання (`KNOCKBACK_RESISTANCE = 1.0`, скасування `LivingEntity.knockback`, `Entity.push`, `isPushable = false` в `LivingEntityMixin`/`AbstractHorseMixin`, `ignoresExplosionKnockback = true`) як стоячи, так і в знесиленому стані; повна заборона їзди верхи.
+  - Невідступна вендета до смерті кривдника, надшвидка черга харчків (`~10` пострілів/с) зі скороченням i-frame та зносом міцності щита й броні, а після `100` пострілів — знесилення на `10` секунд із повними 6-кадровими анімаціями падіння (`1.6 с`) та підйому (`1.8 с`).
+  - 3D-модель на GeckoLib 4 (`minigun_llama.geo.json`), темні сталеві стволи, темно-червона glowmask-підсвітка очей/оптики, поворот усього корпусу як турелі під час стрільби та 2 незалежні контролери анімацій (`minigun_llama_body` + `minigun_llama_weapon`, 8 анімацій) для плавної ходьби під час стрільби.
+- **Модуль Лами — Нежданчик (`surprise`) та заглушка `llama.stub.1`:**
+  - Заборона їзди верхи; плювки накладають випадкові хаотичні ефекти зілля рівнів `I–IV` із пулу 12 ефектів.
+  - Механіка 4 бокових колб самобафів: у бою стоячи раз на `10` секунд скидає по 1 колбі на землю (анімація падіння `drop_flask_0..3`), колба розбивається з бафом лише на ламу й зникає з 3D-моделі, а після 4-ї автоматично поповнює всі 4 колби.
+  - 3D-модель алхіміка на GeckoLib 4 (`surprise_llama.geo.json`) із капелюхом із 3D-вирізами під вуха, роздільними верхніми колбами на спині без Z-fighting, випадковими 7 унікальними яскравими кольорами зілля на кожну ламу (`SurpriseLlamaGeoRenderer` + `SurpriseLlamaGlowLayer`) та 3 незалежними контролерами (`move` + `action` із `head_idle`/`charge_spit` + `flask`, 8 анімацій).
+- **Масштабне розширення тестового покриття (`1127` JUnit, `154` GameTests, `166` у стрес-режимі):**
+  - Нові набори для лам: `LlamaModulesTest`, `LlamaPhysicsAndExhaustiveMatrixTest`, `LlamaAnimationAndAssetTest` (включно з 240-кадровим тестом стабільності голови), `LlamaGeometryAndAnimationDeepTest`, `LlamaModuleGameTest`, `LlamaSimulationGameTest`, `LlamaStressGameTest`.
+  - Нові загальнопроєктні набори: `ModContractAndIntegrityTest`, `MoleSubsystemsDeepTest`, `CoreRandomizerAndSpawnMathTest`, `CrossMobClientRenderContractTest`, `CorePlatformAndCrossMobGameTest`.
+- Додано configuration-cache-безпечну Gradle-задачу `cleanGameTestWorld`, що очищає стан світу перед кожним запуском `runGameTest`.
+
+### Fixed
+- **Бджола-Малютка (`1.0×` біля вуликів):** виправлено отруєння клієнтського кешу в `MobMixin.isdeath$resolveActiveModule`, коли `ISDEATH_DATA_MODULE_ID` приходив у пакеті раніше за `DATA_BABY_ID`; форсовано синхронізацію `moduleId`, заборонено Малюткам жалити звичайних бджіл до конвертації та забезпечено дорослий `0.35×` масштаб при поповненні вулика й конвертації дитинчат.
+- **Голова Нежданчика / Мінігана:** усунуто по-кадрове накопичення обертання `GeoBone.setRotX/Y()` у GeckoLib 4 (абсолютне виставлення кутів + постійний `head_idle`) та уніфіковано `Mth.wrapDegrees(...)` через межу ±180° для всіх 4 GeckoLib-мобів.
+
+### Removed
+- Видалено мертвий код: порожній `IsDeathClient` entrypoint, застарілий хук підміни ванільних моделей (`CustomMobRendererHook.isdeath$getReplacementModel` / `LivingEntityRendererMixin`), legacy `VisualState` у `MinigunLlamaRendererSupport`, невикористану обгортку `resolveDroppingFlaskIndex` та зайві проксі-методи в `MoleMiningController`.
+
 ## [1.15.0] - 2026-12-26
 
 ### Added
