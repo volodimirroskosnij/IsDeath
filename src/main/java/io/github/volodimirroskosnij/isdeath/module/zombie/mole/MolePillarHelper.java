@@ -101,7 +101,7 @@ public final class MolePillarHelper {
         BlockPos supportPos = combatTarget.onGround()
                 ? combatTarget.getOnPos()
                 : BlockPos.containing(combatTarget.getX(), combatTarget.getY() - 0.5, combatTarget.getZ());
-        if (supportPos.getY() <= referenceY) {
+        if (supportPos.getY() <= referenceY || !hasNoHorizontalSupport(level, supportPos)) {
             return false;
         }
         BlockPos atFeet = new BlockPos(supportPos.getX(), referenceY, supportPos.getZ());
@@ -140,7 +140,10 @@ public final class MolePillarHelper {
             BlockPos brokenPos,
             @Nullable LivingEntity combatTarget
     ) {
-        if (combatTarget == null || combatTarget.getY() <= brokenPos.getY() + 1.0) {
+        if (combatTarget == null
+                || combatTarget.getY() <= brokenPos.getY() + 1.0
+                || Math.abs(combatTarget.getX() - (brokenPos.getX() + 0.5)) > 1.15
+                || Math.abs(combatTarget.getZ() - (brokenPos.getZ() + 0.5)) > 1.15) {
             return List.of();
         }
 

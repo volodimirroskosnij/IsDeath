@@ -61,7 +61,7 @@ public final class TinyBeeController {
     }
 
     public static void onAttach(Bee bee, CompoundTag state, boolean initialSpawn) {
-        TinySwarmHiveManager.ensureSwarmId(state, bee.getRandom());
+        TinySwarmHiveManager.ensureSwarmId(bee, state);
 
         // Ensure converted/replenished tiny bees never drift back into baby/full-size state
         if (bee.isBaby()) {
@@ -70,7 +70,8 @@ public final class TinyBeeController {
             bee.refreshDimensions();
         }
         if (bee.level() instanceof ServerLevel serverLevel) {
-            if (initialSpawn || TinySwarmHiveManager.getBoundHivePos(state) != null) {
+            TinySwarmHiveManager.ensureActiveRegistered(serverLevel, bee);
+            if (initialSpawn || TinySwarmHiveManager.getBoundHivePos(bee, state) != null) {
                 TinySwarmHiveManager.tryBindInitialHive(serverLevel, bee, state);
             }
         }
@@ -89,20 +90,22 @@ public final class TinyBeeController {
         if (candidate instanceof Bee) {
             return false;
         }
-        // Never chase or attack targets inside water, lava, or powder snow
-        if (BeeModule.isEntityInFluidHazard(candidate)) {
-            return false;
-        }
-        // Bound bees cannot pursue targets outside their hive leash radius
+        // Bound bees cannot pursue targets outside their hive leash radius (cheap math before block/fluid check!)
         if (attacker instanceof IsDeathMobData data) {
-            BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(data.isdeath$getModuleState());
-            if (hivePos != null && TinySwarmHiveManager.isIntactHive(attacker.level(), hivePos)) {
-                Vec3 hiveCenter = Vec3.atCenterOf(hivePos);
+            BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(attacker, data.isdeath$getModuleState());
+            if (hivePos != null && TinySwarmHiveManager.isHiveIntactCached(attacker.level(), attacker, hivePos)) {
+                double dx = candidate.getX() - (hivePos.getX() + 0.5);
+                double dy = candidate.getY() - (hivePos.getY() + 0.5);
+                double dz = candidate.getZ() - (hivePos.getZ() + 0.5);
                 double maxLeashSqr = TinySwarmHiveManager.HIVE_LEASH_RADIUS * TinySwarmHiveManager.HIVE_LEASH_RADIUS;
-                if (candidate.distanceToSqr(hiveCenter) > maxLeashSqr) {
+                if (dx * dx + dy * dy + dz * dz > maxLeashSqr) {
                     return false;
                 }
             }
+        }
+        // Never chase or attack targets inside water, lava, or powder snow
+        if (BeeModule.isEntityInFluidHazard(candidate)) {
+            return false;
         }
         return true;
     }
@@ -126,7 +129,8 @@ public final class TinyBeeController {
             return;
         }
 
-        TinySwarmHiveManager.ensureSwarmId(state, bee.getRandom());
+        TinySwarmHiveManager.ensureSwarmId(bee, state);
+        TinySwarmHiveManager.ensureActiveRegistered(level, bee);
 
         // Ensure converted/replenished tiny bees never drift back into baby/full-size state
         if (bee.isBaby()) {
@@ -161,9 +165,9 @@ public final class TinyBeeController {
     }
 
     private static void tickHiveEcology(ServerLevel level, Bee bee, CompoundTag state) {
-        BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(state);
+        BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(bee, state);
         if (hivePos != null) {
-            if (!TinySwarmHiveManager.isIntactHive(level, hivePos)) {
+            if (!TinySwarmHiveManager.refreshAndCheckHiveIntact(level, bee, hivePos)) {
                 TinySwarmHiveManager.clearBoundHive(bee, state, level.getGameTime());
                 level.playSound(null, bee.blockPosition(), SoundEvents.BEE_LOOP_AGGRESSIVE,
                         SoundSource.HOSTILE, 0.7f, 1.8f);
@@ -214,7 +218,7 @@ public final class TinyBeeController {
                 UUID existingSwarm = TinySwarmHiveManager.findSwarmIdForHive(level, newHive);
                 UUID swarmToUse = existingSwarm != null
                         ? existingSwarm
-                        : TinySwarmHiveManager.ensureSwarmId(state, bee.getRandom());
+                        : TinySwarmHiveManager.ensureSwarmId(bee, state);
                 TinySwarmHiveManager.bindToHive(bee, state, newHive, swarmToUse);
             }
         }
@@ -231,9 +235,9 @@ public final class TinyBeeController {
 
         MobModule registered = ModuleRegistry.get(TinyBeeModule.ID);
         MobModule tinyModule = registered != null ? registered : new TinyBeeModule();
-        BlockPos sourceHive = TinySwarmHiveManager.getBoundHivePos(sourceState);
+        BlockPos sourceHive = TinySwarmHiveManager.getBoundHivePos(source, sourceState);
         boolean sourceHiveIntact = sourceHive != null && TinySwarmHiveManager.isIntactHive(level, sourceHive);
-        UUID sourceSwarm = TinySwarmHiveManager.ensureSwarmId(sourceState, source.getRandom());
+        UUID sourceSwarm = TinySwarmHiveManager.ensureSwarmId(source, sourceState);
         int converted = 0;
 
         for (Bee other : nearbyBees) {
@@ -280,11 +284,12 @@ public final class TinyBeeController {
         data.isdeath$setModuleId(TinyBeeModule.ID);
         CompoundTag targetState = data.isdeath$getModuleState();
         if (inheritedHive != null
-                && TinySwarmHiveManager.countLiveBeesForHive(level, inheritedHive)
+                && TinySwarmHiveManager.getCachedLiveBeeCount(level, inheritedHive)
                 < TinySwarmHiveManager.MAX_SWARM_SIZE) {
             TinySwarmHiveManager.bindToHive(target, targetState, inheritedHive, inheritedSwarm);
         } else if (inheritedSwarm != null) {
             targetState.putUUID(TinySwarmHiveManager.TAG_SWARM_ID, inheritedSwarm);
+            TinySwarmHiveManager.updateCachedSwarmId(target, inheritedSwarm);
         }
         tinyModule.onAttach(target, targetState, true);
         data.isdeath$setAiApplied(true);

@@ -76,6 +76,19 @@ public final class FatSheepFoodHelper {
             return BlockFoodKind.NONE;
         }
         Block block = state.getBlock();
+        // Fast-reject the most abundant non-edible world blocks before running tag lookups
+        if (block == Blocks.DIRT
+                || block == Blocks.STONE
+                || block == Blocks.DEEPSLATE
+                || block == Blocks.WATER
+                || block == Blocks.LAVA
+                || block == Blocks.SAND
+                || block == Blocks.GRAVEL
+                || block == Blocks.COARSE_DIRT
+                || block == Blocks.COBBLESTONE
+                || block == Blocks.BEDROCK) {
+            return BlockFoodKind.NONE;
+        }
         if (block == Blocks.HAY_BLOCK) {
             return BlockFoodKind.HAY_BALE;
         }
@@ -117,6 +130,22 @@ public final class FatSheepFoodHelper {
             return BlockFoodKind.FOLIAGE_OR_CROP;
         }
         return BlockFoodKind.NONE;
+    }
+
+    public static int getEffectiveBlockPriority(BlockState state, BlockFoodKind kind) {
+        if (kind == BlockFoodKind.NONE) {
+            return 0;
+        }
+        return state != null && state.is(Blocks.FARMLAND) ? 2 : kind.getPriority();
+    }
+
+    public static boolean isEdibleBlock(BlockState state) {
+        return classifyBlock(state) != BlockFoodKind.NONE;
+    }
+
+    public static boolean isBlockPriorityAtLeast(BlockState state, int minPriority) {
+        BlockFoodKind kind = classifyBlock(state);
+        return getEffectiveBlockPriority(state, kind) >= minPriority;
     }
 
     private static boolean isLeafBlock(BlockState state) {

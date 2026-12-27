@@ -105,7 +105,8 @@ public final class PufikFollowOwnerGoal extends Goal {
             return;
         }
 
-        double speed = dist > FAST_FOLLOW_DISTANCE ? FAR_FOLLOW_SPEED : CLOSE_FOLLOW_SPEED;
+        double speed = (dist > FAST_FOLLOW_DISTANCE ? FAR_FOLLOW_SPEED : CLOSE_FOLLOW_SPEED)
+                * PufikBeeModule.getChestSpeedMultiplier(this.bee);
         Vec3 desiredVel = delta.scale(Math.min(speed, dist * 0.25) / dist);
         if (this.bee.horizontalCollision) {
             desiredVel = new Vec3(desiredVel.x, Math.max(desiredVel.y, 0.28), desiredVel.z);

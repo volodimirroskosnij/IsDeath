@@ -4,6 +4,8 @@ import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
@@ -20,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ModuleRegistry {
 
     private static final Map<String, MobModule> MODULES = new LinkedHashMap<>();
+    private static final Map<EntityType<?>, List<MobModule>> MODULES_BY_TYPE = new ConcurrentHashMap<>();
     private static volatile int generation;
 
     private ModuleRegistry() {
@@ -57,16 +61,21 @@ public final class ModuleRegistry {
         registerIfAbsent(new SektantCowModule());
         registerIfAbsent(new CowStubModule(CowStubModule.STUB_1_ID));
         registerIfAbsent(new CowStubModule(CowStubModule.STUB_2_ID));
+        registerIfAbsent(new FreakCatModule());
+        registerIfAbsent(new CatStubModule(CatStubModule.STUB_1_ID));
+        registerIfAbsent(new CatStubModule(CatStubModule.STUB_2_ID));
     }
 
     public static void register(MobModule module) {
         Objects.requireNonNull(module, "module");
         MODULES.put(module.getId(), module);
+        MODULES_BY_TYPE.clear();
         generation++;
     }
 
     private static void registerIfAbsent(MobModule module) {
         if (MODULES.putIfAbsent(module.getId(), module) == null) {
+            MODULES_BY_TYPE.clear();
             generation++;
         }
     }
@@ -95,8 +104,13 @@ public final class ModuleRegistry {
         if (mob == null) {
             return List.of();
         }
-        List<MobModule> supported = new ArrayList<>();
-        for (MobModule module : MODULES.values()) {
+        List<MobModule> byType = getSupportedModulesForType(mob.getType());
+        if (byType.isEmpty()) {
+            return List.of();
+        }
+        List<MobModule> supported = new ArrayList<>(byType.size());
+        for (int i = 0; i < byType.size(); i++) {
+            MobModule module = byType.get(i);
             if (module.supports(mob)) {
                 supported.add(module);
             }
@@ -105,32 +119,27 @@ public final class ModuleRegistry {
     }
 
     public static boolean hasSupportedModulesForType(@Nullable EntityType<?> entityType) {
-        if (entityType == null) {
-            return false;
-        }
-        for (MobModule module : MODULES.values()) {
-            if (module.supportsEntityType(entityType)) {
-                return true;
-            }
-        }
-        return false;
+        return !getSupportedModulesForType(entityType).isEmpty();
     }
 
     public static List<MobModule> getSupportedModulesForType(@Nullable EntityType<?> entityType) {
         if (entityType == null) {
             return List.of();
         }
-        List<MobModule> supported = new ArrayList<>();
-        for (MobModule module : MODULES.values()) {
-            if (module.supportsEntityType(entityType)) {
-                supported.add(module);
+        return MODULES_BY_TYPE.computeIfAbsent(entityType, type -> {
+            List<MobModule> supported = new ArrayList<>();
+            for (MobModule module : MODULES.values()) {
+                if (module.supportsEntityType(type)) {
+                    supported.add(module);
+                }
             }
-        }
-        return supported;
+            return supported.isEmpty() ? List.of() : List.copyOf(supported);
+        });
     }
 
     public static void clearForTests() {
         MODULES.clear();
+        MODULES_BY_TYPE.clear();
         generation++;
     }
 }

@@ -100,7 +100,7 @@ public final class TinyBeeModule extends BeeModule {
         targets.addGoal(2, new NearestAttackableTargetGoal<>(
                 bee,
                 LivingEntity.class,
-                12,
+                20,
                 false,
                 false,
                 candidate -> TinyBeeController.isValidAttackTarget(bee, candidate)
@@ -116,8 +116,9 @@ public final class TinyBeeModule extends BeeModule {
 
     @Override
     public void onCleanup(Mob mob, CompoundTag state) {
-        if (mob.level() instanceof ServerLevel level) {
-            BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(state);
+        if (mob instanceof Bee bee && mob.level() instanceof ServerLevel level) {
+            TinySwarmHiveManager.unregisterActiveTinyBee(level, bee);
+            BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(bee, state);
             if (hivePos != null) {
                 TinySwarmHiveManager.invalidateHiveCountCache(level, hivePos);
             }

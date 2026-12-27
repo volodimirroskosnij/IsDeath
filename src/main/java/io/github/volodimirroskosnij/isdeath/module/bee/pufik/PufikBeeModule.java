@@ -38,6 +38,8 @@ public final class PufikBeeModule extends BeeModule {
     public static final byte ACTION_FLAG_TAMED = 1 << 0;
     public static final byte ACTION_FLAG_SADDLED = 1 << 1;
     public static final byte ACTION_FLAG_STAYING = 1 << 2;
+    public static final byte ACTION_FLAG_LEFT_CHEST_OPEN = 1 << 3;
+    public static final byte ACTION_FLAG_RIGHT_CHEST_OPEN = 1 << 4;
 
     public PufikBeeModule() {
         super(ID);
@@ -66,6 +68,50 @@ public final class PufikBeeModule extends BeeModule {
                 && isPufikBee(bee)
                 && bee instanceof IsDeathMobData data
                 && (data.isdeath$getActionFlags() & ACTION_FLAG_STAYING) != 0;
+    }
+
+    public static boolean isLeftChestOpen(@Nullable Entity entity) {
+        return entity instanceof Bee bee
+                && isPufikBee(bee)
+                && bee instanceof IsDeathMobData data
+                && (data.isdeath$getActionFlags() & ACTION_FLAG_LEFT_CHEST_OPEN) != 0;
+    }
+
+    public static boolean isRightChestOpen(@Nullable Entity entity) {
+        return entity instanceof Bee bee
+                && isPufikBee(bee)
+                && bee instanceof IsDeathMobData data
+                && (data.isdeath$getActionFlags() & ACTION_FLAG_RIGHT_CHEST_OPEN) != 0;
+    }
+
+    public static boolean isSideChestOpen(@Nullable Entity entity, PufikChestSide side) {
+        return side == PufikChestSide.LEFT ? isLeftChestOpen(entity) : isRightChestOpen(entity);
+    }
+
+    public static int getLeftChestCount(@Nullable Entity entity) {
+        if (entity instanceof Bee bee && isPufikBee(bee) && bee instanceof IsDeathMobData data) {
+            return PufikCargoHelper.unpackLeftChests(data.isdeath$getModuleInt());
+        }
+        return 0;
+    }
+
+    public static int getRightChestCount(@Nullable Entity entity) {
+        if (entity instanceof Bee bee && isPufikBee(bee) && bee instanceof IsDeathMobData data) {
+            return PufikCargoHelper.unpackRightChests(data.isdeath$getModuleInt());
+        }
+        return 0;
+    }
+
+    public static int getSideChestCount(@Nullable Entity entity, PufikChestSide side) {
+        return side == PufikChestSide.LEFT ? getLeftChestCount(entity) : getRightChestCount(entity);
+    }
+
+    public static int getTotalChestCount(@Nullable Entity entity) {
+        return getLeftChestCount(entity) + getRightChestCount(entity);
+    }
+
+    public static double getChestSpeedMultiplier(@Nullable Entity entity) {
+        return PufikCargoHelper.computeChestSpeedMultiplier(getTotalChestCount(entity));
     }
 
     @Override
@@ -146,10 +192,27 @@ public final class PufikBeeModule extends BeeModule {
     }
 
     @Override
+    public void onBeforeSave(Mob mob, CompoundTag state) {
+        if (mob instanceof Bee bee) {
+            PufikBeeController.flushCargoInventoriesToNbt(bee, state);
+            PufikBeeController.flushFlockStateToNbt(bee, state);
+        }
+    }
+
+    @Override
     @Nullable
     public InteractionResult onPlayerInteract(Mob mob, Player player, InteractionHand hand) {
         if (mob instanceof Bee bee && mob instanceof IsDeathMobData data) {
-            return PufikBeeController.handleInteract(bee, player, hand, data.isdeath$getModuleState());
+            return PufikBeeController.handleInteract(bee, player, hand, data.isdeath$getModuleState(), null);
+        }
+        return null;
+    }
+
+    @Override
+    @Nullable
+    public InteractionResult onPlayerInteractAt(Mob mob, Player player, Vec3 hitPos, InteractionHand hand) {
+        if (mob instanceof Bee bee && mob instanceof IsDeathMobData data) {
+            return PufikBeeController.handleInteract(bee, player, hand, data.isdeath$getModuleState(), hitPos);
         }
         return null;
     }
@@ -174,6 +237,9 @@ public final class PufikBeeModule extends BeeModule {
     public void onCustomDeathLoot(Mob mob, DamageSource source, int lootingLevel, boolean hitByPlayer) {
         if (isSaddled(mob)) {
             mob.spawnAtLocation(new ItemStack(Items.SADDLE));
+        }
+        if (mob instanceof Bee bee && mob instanceof IsDeathMobData data) {
+            PufikBeeController.dropCargoOnDeath(bee, data.isdeath$getModuleState());
         }
     }
 

@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Sheep;
+import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
 import software.bernie.geckolib.core.animation.AnimationState;
@@ -26,6 +27,15 @@ public final class FatSheepGeoModel extends GeoModel<FatSheepGeoAnimatable> {
     private final int stage;
     private final ResourceLocation modelResource;
     private final ResourceLocation textureResource;
+
+    @Nullable
+    private CoreGeoBone cachedHead;
+    @Nullable
+    private CoreGeoBone cachedWoolCoat;
+    @Nullable
+    private CoreGeoBone cachedHeadWool;
+    @Nullable
+    private CoreGeoBone[] cachedLegWoolBones;
 
     public FatSheepGeoModel(int stage) {
         int clamped = Mth.clamp(stage, 1, 3);
@@ -58,6 +68,10 @@ public final class FatSheepGeoModel extends GeoModel<FatSheepGeoAnimatable> {
             AnimationState<FatSheepGeoAnimatable> animationState
     ) {
         CoreGeoBone head = getAnimationProcessor().getBone("head");
+        if (head != this.cachedHead || this.cachedLegWoolBones == null) {
+            rebuildBoneCache(head);
+        }
+
         EntityModelData modelData = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
         if (head != null && modelData != null) {
             float yaw = FatSheepRendererSupport.clampHeadYawForStage(modelData.netHeadYaw(), this.stage);
@@ -74,7 +88,7 @@ public final class FatSheepGeoModel extends GeoModel<FatSheepGeoAnimatable> {
         boolean hideWool = entity instanceof Sheep sheep && sheep.isSheared();
         int eatCount = entity instanceof Sheep sheep ? FatSheepController.getSyncedEatCount(sheep) : 0;
 
-        CoreGeoBone woolCoat = getAnimationProcessor().getBone(FatSheepRendererSupport.BONE_WOOL_COAT);
+        CoreGeoBone woolCoat = this.cachedWoolCoat;
         if (woolCoat != null) {
             woolCoat.setHidden(hideWool);
             if (!hideWool) {
@@ -94,16 +108,31 @@ public final class FatSheepGeoModel extends GeoModel<FatSheepGeoAnimatable> {
             }
         }
 
-        CoreGeoBone headWool = getAnimationProcessor().getBone(FatSheepRendererSupport.BONE_HEAD_WOOL);
+        CoreGeoBone headWool = this.cachedHeadWool;
         if (headWool != null) {
             headWool.setHidden(hideWool);
         }
 
-        for (String legWoolName : FatSheepRendererSupport.LEG_WOOL_BONES) {
-            CoreGeoBone legWool = getAnimationProcessor().getBone(legWoolName);
-            if (legWool != null) {
-                legWool.setHidden(hideWool);
+        CoreGeoBone[] legWoolBones = this.cachedLegWoolBones;
+        if (legWoolBones != null) {
+            for (int i = 0; i < legWoolBones.length; i++) {
+                CoreGeoBone legWool = legWoolBones[i];
+                if (legWool != null) {
+                    legWool.setHidden(hideWool);
+                }
             }
         }
+    }
+
+    private void rebuildBoneCache(@Nullable CoreGeoBone head) {
+        this.cachedHead = head;
+        this.cachedWoolCoat = getAnimationProcessor().getBone(FatSheepRendererSupport.BONE_WOOL_COAT);
+        this.cachedHeadWool = getAnimationProcessor().getBone(FatSheepRendererSupport.BONE_HEAD_WOOL);
+        int legCount = FatSheepRendererSupport.LEG_WOOL_BONES.length;
+        CoreGeoBone[] resolved = new CoreGeoBone[legCount];
+        for (int i = 0; i < legCount; i++) {
+            resolved[i] = getAnimationProcessor().getBone(FatSheepRendererSupport.LEG_WOOL_BONES[i]);
+        }
+        this.cachedLegWoolBones = resolved;
     }
 }

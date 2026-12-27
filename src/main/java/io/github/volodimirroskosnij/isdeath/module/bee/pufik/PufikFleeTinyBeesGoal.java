@@ -1,7 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.module.bee.pufik;
 
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
-import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
+import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinySwarmHiveManager;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -92,16 +92,8 @@ public final class PufikFleeTinyBeesGoal extends Goal {
         }
         runtime.nextTinyThreatScanTick = now + THREAT_SCAN_INTERVAL_TICKS;
 
-        double safeSqr = FLEE_SAFE_DISTANCE * FLEE_SAFE_DISTANCE;
         double detectSqr = FLEE_DETECT_RADIUS * FLEE_DETECT_RADIUS;
-        List<Bee> threats = level.getEntitiesOfClass(
-                Bee.class,
-                bee.getBoundingBox().inflate(FLEE_SAFE_DISTANCE),
-                other -> other != bee
-                        && other.isAlive()
-                        && TinyBeeModule.isTinyBee(other)
-                        && other.distanceToSqr(bee) <= safeSqr
-        );
+        List<Bee> threats = TinySwarmHiveManager.findTinyBeesWithin(level, bee, FLEE_SAFE_DISTANCE);
 
         if (threats.isEmpty()) {
             runtime.hasTinyThreatInDetectRadius = false;
@@ -168,7 +160,8 @@ public final class PufikFleeTinyBeesGoal extends Goal {
             return;
         }
 
-        Vec3 desiredVel = runtime.cachedFleeDirection.scale(FLEE_SPEED);
+        double effectiveFleeSpeed = FLEE_SPEED * PufikBeeModule.getChestSpeedMultiplier(this.bee);
+        Vec3 desiredVel = runtime.cachedFleeDirection.scale(effectiveFleeSpeed);
         if (this.bee.horizontalCollision) {
             desiredVel = new Vec3(desiredVel.x, Math.max(desiredVel.y, 0.32), desiredVel.z);
         }

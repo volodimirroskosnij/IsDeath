@@ -6,6 +6,7 @@ import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaM
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
 import software.bernie.geckolib.core.animation.AnimationState;
@@ -25,6 +26,13 @@ public final class SurpriseLlamaGeoModel extends GeoModel<SurpriseLlamaGeoAnimat
             new ResourceLocation(IsDeath.MOD_ID, "textures/entity/llama/surprise_llama.png");
     private static final ResourceLocation ANIMATIONS =
             new ResourceLocation(IsDeath.MOD_ID, "animations/entity/surprise_llama.animation.json");
+
+    @Nullable
+    private CoreGeoBone cachedHead;
+    @Nullable
+    private CoreGeoBone[] cachedFlaskBones;
+    @Nullable
+    private CoreGeoBone[] cachedLiquidBones;
 
     @Override
     public ResourceLocation getModelResource(SurpriseLlamaGeoAnimatable animatable) {
@@ -48,6 +56,10 @@ public final class SurpriseLlamaGeoModel extends GeoModel<SurpriseLlamaGeoAnimat
             AnimationState<SurpriseLlamaGeoAnimatable> animationState
     ) {
         CoreGeoBone head = getAnimationProcessor().getBone("head");
+        if (head != this.cachedHead || this.cachedFlaskBones == null || this.cachedLiquidBones == null) {
+            rebuildBoneCache(head);
+        }
+
         EntityModelData modelData = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
         if (head != null && modelData != null) {
             float yaw = SurpriseLlamaRendererSupport.clampHeadYaw(modelData.netHeadYaw());
@@ -73,16 +85,33 @@ public final class SurpriseLlamaGeoModel extends GeoModel<SurpriseLlamaGeoAnimat
                     SurpriseLlamaModule.MAX_SIDE_FLASKS
             );
         }
-        for (int i = 0; i < SurpriseLlamaRendererSupport.FLASK_BONE_NAMES.length; i++) {
-            boolean hidden = SurpriseLlamaRendererSupport.isFlaskBoneHidden(flasksRemaining, i);
-            CoreGeoBone flaskBone = getAnimationProcessor().getBone(SurpriseLlamaRendererSupport.FLASK_BONE_NAMES[i]);
-            if (flaskBone != null) {
-                flaskBone.setHidden(hidden);
-            }
-            CoreGeoBone liquidBone = getAnimationProcessor().getBone(SurpriseLlamaRendererSupport.LIQUID_BONE_NAMES[i]);
-            if (liquidBone != null) {
-                liquidBone.setHidden(hidden);
+        CoreGeoBone[] flaskBones = this.cachedFlaskBones;
+        CoreGeoBone[] liquidBones = this.cachedLiquidBones;
+        if (flaskBones != null && liquidBones != null) {
+            for (int i = 0; i < flaskBones.length; i++) {
+                boolean hidden = SurpriseLlamaRendererSupport.isFlaskBoneHidden(flasksRemaining, i);
+                CoreGeoBone flaskBone = flaskBones[i];
+                if (flaskBone != null) {
+                    flaskBone.setHidden(hidden);
+                }
+                CoreGeoBone liquidBone = liquidBones[i];
+                if (liquidBone != null) {
+                    liquidBone.setHidden(hidden);
+                }
             }
         }
+    }
+
+    private void rebuildBoneCache(@Nullable CoreGeoBone head) {
+        this.cachedHead = head;
+        int count = SurpriseLlamaRendererSupport.FLASK_BONE_NAMES.length;
+        CoreGeoBone[] flasks = new CoreGeoBone[count];
+        CoreGeoBone[] liquids = new CoreGeoBone[count];
+        for (int i = 0; i < count; i++) {
+            flasks[i] = getAnimationProcessor().getBone(SurpriseLlamaRendererSupport.FLASK_BONE_NAMES[i]);
+            liquids[i] = getAnimationProcessor().getBone(SurpriseLlamaRendererSupport.LIQUID_BONE_NAMES[i]);
+        }
+        this.cachedFlaskBones = flasks;
+        this.cachedLiquidBones = liquids;
     }
 }

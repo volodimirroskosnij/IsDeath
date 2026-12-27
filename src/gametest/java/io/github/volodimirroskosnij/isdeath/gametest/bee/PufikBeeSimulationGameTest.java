@@ -4,8 +4,11 @@ import io.github.volodimirroskosnij.isdeath.gametest.common.IsDeathTestHelper;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeController;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
+import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikCargoHelper;
+import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikChestSide;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikFleeTinyBeesGoal;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikFlockGoal;
+import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import io.github.volodimirroskosnij.playersim.api.BotHandle;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,8 +22,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -706,6 +712,322 @@ public final class PufikBeeSimulationGameTest {
                         && level.getBlockState(stonePos).is(Blocks.STONE)
                         && level.getBlockState(hivePos).is(Blocks.BEEHIVE),
                 "Pufik must NEVER break logs, stone, or beehives when clearing leaves", doCleanup);
+
+        doCleanup.run();
+        helper.succeed();
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "pufik_cargo_chests_attach_upgrade_open",
+            timeoutTicks = 100)
+    public void pufikCargoChestsAttachUpToFourUpgradeSingleToDoubleOpenPerSideAndMountOnBack(
+            GameTestHelper helper
+    ) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        Difficulty prevDiff = server.getWorldData().getDifficulty();
+        server.setDifficulty(Difficulty.NORMAL, true);
+
+        BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
+        List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 7, -1, 8, -5, 5, Blocks.STONE.defaultBlockState());
+
+        Bee pufik = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
+        pufik.setYRot(0.0f);
+        pufik.setYBodyRot(0.0f);
+        pufik.setNoAi(true);
+
+        BotHandle ownerBot = IsDeathTestHelper.spawnBot(
+                level, "PufikCargoOwner", new Vec3(base.getX() + 3.2, base.getY() + 1.0, base.getZ() + 0.5),
+                GameType.SURVIVAL, true);
+        BotHandle intruderBot = IsDeathTestHelper.spawnBot(
+                level, "PufikCargoIntruder", new Vec3(base.getX() - 2.2, base.getY() + 1.0, base.getZ() + 0.5),
+                GameType.SURVIVAL, true);
+
+        Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
+                level, placed, prevDiff, List.of(pufik), server, new AABB(base).inflate(18.0));
+
+        ServerPlayer owner = ownerBot.asServerPlayer();
+        ServerPlayer intruder = intruderBot.asServerPlayer();
+
+        // 1. Wild Pufik rejects chest attachment without consuming chest item
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 6));
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getTotalChestCount(pufik) == 0
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 6,
+                "Wild Pufik must reject chest placement", doCleanup);
+
+        // 2. Tame Pufik (no saddle needed!) and verify non-owner cannot attach chests
+        BeeTestHelper.tamePufikWithFlower(pufik, owner, Items.DANDELION);
+        intruder.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 2));
+        pufik.interactAt(intruder, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getTotalChestCount(pufik) == 0
+                        && intruder.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
+                "Non-owner must not attach chests to another player's Pufik", doCleanup);
+
+        // 3. Owner places 1st chest on LEFT (+X when yaw=0) -> single 27-slot chest, speed 0.85x
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 6));
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getLeftChestCount(pufik) == 1
+                        && PufikBeeModule.getRightChestCount(pufik) == 0
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 5
+                        && Math.abs(PufikBeeModule.getChestSpeedMultiplier(pufik) - 0.85) < 1e-6,
+                "1st chest on LEFT flank must equip single chest (0.85x speed)", doCleanup);
+
+        // 4. Owner clicks LEFT chest directly -> opens 27-slot ChestMenu, triggers LEFT lid-open flag!
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                owner.containerMenu instanceof ChestMenu leftSingleMenu
+                        && leftSingleMenu.getRowCount() == 3
+                        && leftSingleMenu.getContainer().getContainerSize() == PufikCargoHelper.SINGLE_CHEST_SLOTS
+                        && PufikBeeModule.isLeftChestOpen(pufik)
+                        && !PufikBeeModule.isRightChestOpen(pufik),
+                "Clicking single LEFT chest must open 27-slot ChestMenu & set LEFT lid open: " + owner.containerMenu,
+                doCleanup);
+        ChestMenu leftSingleMenu = (ChestMenu) owner.containerMenu;
+        leftSingleMenu.getContainer().setItem(4, new ItemStack(Items.DIAMOND_SWORD, 1));
+        leftSingleMenu.getContainer().setItem(26, new ItemStack(Items.SHULKER_BOX, 1));
+        owner.closeContainer();
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                !PufikBeeModule.isLeftChestOpen(pufik) && !PufikBeeModule.isRightChestOpen(pufik),
+                "Closing LEFT chest must clear lid-open animation flag", doCleanup);
+
+        // Non-owner clicking LEFT chest must NOT open GUI
+        intruder.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        pufik.interactAt(intruder, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                intruder.containerMenu == intruder.inventoryMenu && !PufikBeeModule.isLeftChestOpen(pufik),
+                "Non-owner must not open owner's Pufik chest", doCleanup);
+
+        // 5. Owner adds 2nd chest on LEFT -> upgrades to DOUBLE chest (54 slots); 3rd click on LEFT NEVER leaks to RIGHT!
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 5));
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        owner.closeContainer();
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getLeftChestCount(pufik) == 2
+                        && PufikBeeModule.getRightChestCount(pufik) == 0
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 4
+                        && Math.abs(PufikBeeModule.getChestSpeedMultiplier(pufik) - 0.70) < 1e-6,
+                "3rd chest click on full LEFT flank must NOT leak to RIGHT or consume chest", doCleanup);
+
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.7), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                owner.containerMenu instanceof ChestMenu leftDoubleMenu
+                        && leftDoubleMenu.getRowCount() == 6
+                        && leftDoubleMenu.getContainer().getContainerSize() == PufikCargoHelper.DOUBLE_CHEST_SLOTS
+                        && PufikBeeModule.isLeftChestOpen(pufik)
+                        && leftDoubleMenu.getContainer().getItem(4).is(Items.DIAMOND_SWORD)
+                        && leftDoubleMenu.getContainer().getItem(26).is(Items.SHULKER_BOX),
+                "Upgraded LEFT double chest must have 54 slots and preserve prior 27-slot items", doCleanup);
+        ((ChestMenu) owner.containerMenu).getContainer().setItem(53, new ItemStack(Items.NETHERITE_INGOT, 3));
+        owner.closeContainer();
+
+        // 6. Owner walks to RIGHT (-X) and places 2 chests -> total 4 (0.40x), 3rd RIGHT click unconsumed
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 4));
+        owner.moveTo(base.getX() - 2.2, base.getY() + 1.0, base.getZ() + 0.5, -90.0f, 0.0f);
+        pufik.interactAt(owner, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        pufik.interactAt(owner, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        pufik.interactAt(owner, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        boolean rightLidOpenedOn3rdClick = PufikBeeModule.isRightChestOpen(pufik)
+                && !PufikBeeModule.isLeftChestOpen(pufik);
+        owner.closeContainer();
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getLeftChestCount(pufik) == 2
+                        && PufikBeeModule.getRightChestCount(pufik) == 2
+                        && PufikBeeModule.getTotalChestCount(pufik) == 4
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2
+                        && rightLidOpenedOn3rdClick
+                        && !PufikBeeModule.isRightChestOpen(pufik)
+                        && Math.abs(PufikBeeModule.getChestSpeedMultiplier(pufik) - 0.40) < 1e-6,
+                "Expected max 4 chests (2+2), RIGHT lid toggle, 0.40x speed, and extra chest unconsumed", doCleanup);
+
+        // 7. Clicking Pufik's BACK/TOP (not a side chest) still mounts owner cleanly!
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        owner.moveTo(base.getX() + 0.5, base.getY() + 3.2, base.getZ() + 0.5, 0.0f, 89.0f);
+        pufik.interactAt(owner, new Vec3(0.0, 2.2, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                owner.getVehicle() == pufik && pufik.isVehicle(),
+                "Clicking Pufik's back must still mount the owner even with 4 chests equipped", doCleanup);
+
+        doCleanup.run();
+        helper.succeed();
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "pufik_cargo_right_only_strict_isolation",
+            timeoutTicks = 100)
+    public void pufikRightSideOnlyClicksKeepLeftFlankEmptyAndKeepLidFlagsSynced(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        Difficulty prevDiff = server.getWorldData().getDifficulty();
+        server.setDifficulty(Difficulty.NORMAL, true);
+
+        BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
+        List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 7, -1, 8, -5, 5, Blocks.STONE.defaultBlockState());
+
+        Bee pufik = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
+        pufik.setYRot(0.0f);
+        pufik.setYBodyRot(0.0f);
+        pufik.setNoAi(true);
+
+        BotHandle ownerBot = IsDeathTestHelper.spawnBot(
+                level, "PufikRightOnly", new Vec3(base.getX() - 2.2, base.getY() + 1.0, base.getZ() + 0.5),
+                GameType.SURVIVAL, true);
+        ServerPlayer owner = ownerBot.asServerPlayer();
+        BeeTestHelper.tamePufikWithFlower(pufik, owner, Items.CORNFLOWER);
+
+        Runnable doCleanup = () -> {
+            List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(18.0));
+            List<net.minecraft.world.entity.Entity> all = new ArrayList<>();
+            all.add(pufik);
+            all.addAll(drops);
+            IsDeathTestHelper.cleanup(level, placed, prevDiff, all, server, new AABB(base).inflate(18.0));
+        };
+
+        // Click RIGHT side 4 times with chests -> STRICTLY 2 on RIGHT, 0 on LEFT, only 2 chests consumed!
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 5));
+        for (int i = 0; i < 4; i++) {
+            pufik.interactAt(owner, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+            owner.closeContainer();
+        }
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getRightChestCount(pufik) == 2
+                        && PufikBeeModule.getLeftChestCount(pufik) == 0
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 3,
+                "Clicking RIGHT flank repeatedly must strictly cap RIGHT at 2 and keep LEFT at 0: L="
+                        + PufikBeeModule.getLeftChestCount(pufik) + " R=" + PufikBeeModule.getRightChestCount(pufik),
+                doCleanup);
+
+        // Clicking empty LEFT flank mounts Pufik instead of opening the RIGHT chest!
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        owner.moveTo(base.getX() + 3.0, base.getY() + 1.0, base.getZ() + 0.5, 90.0f, 0.0f);
+        pufik.interactAt(owner, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                owner.getVehicle() == pufik
+                        && owner.containerMenu == owner.inventoryMenu
+                        && !PufikBeeModule.isRightChestOpen(pufik),
+                "Clicking empty LEFT flank must mount instead of opening RIGHT chest", doCleanup);
+        owner.stopRiding();
+
+        // Full-HP flower click directly on RIGHT chest opens RIGHT chest without wasting the flower!
+        owner.moveTo(base.getX() - 2.2, base.getY() + 1.0, base.getZ() + 0.5, -90.0f, 0.0f);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.POPPY, 4));
+        pufik.interactAt(owner, new Vec3(-1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                owner.containerMenu instanceof ChestMenu
+                        && PufikBeeModule.isRightChestOpen(pufik)
+                        && owner.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 4,
+                "Full-HP flower click on RIGHT chest must open RIGHT chest and keep all 4 flowers", doCleanup);
+        owner.closeContainer();
+
+        doCleanup.run();
+        helper.succeed();
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "pufik_cargo_nbt_reload_and_death_drop",
+            timeoutTicks = 100)
+    public void pufikCargoPersistsAcrossNbtReloadAndDropsAllStoredItemsAndChestsOnDeath(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        Difficulty prevDiff = server.getWorldData().getDifficulty();
+        server.setDifficulty(Difficulty.NORMAL, true);
+
+        BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
+        List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 7, -1, 8, -5, 5, Blocks.STONE.defaultBlockState());
+
+        Bee original = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
+        original.setYRot(0.0f);
+        original.setYBodyRot(0.0f);
+        original.setNoAi(true);
+
+        BotHandle ownerBot = IsDeathTestHelper.spawnBot(
+                level, "PufikDropOwner", new Vec3(base.getX() + 2.5, base.getY() + 1.0, base.getZ() + 0.5),
+                GameType.CREATIVE, true);
+        ServerPlayer owner = ownerBot.asServerPlayer();
+        BeeTestHelper.tamePufikWithFlower(original, owner, Items.POPPY);
+        BeeTestHelper.equipSaddle(original, owner);
+
+        CompoundTag origState = ((IsDeathMobData) original).isdeath$getModuleState();
+        PufikBeeController.attachChestToSide(level, original, origState, PufikChestSide.LEFT);
+        PufikBeeController.attachChestToSide(level, original, origState, PufikChestSide.LEFT);
+        PufikBeeController.attachChestToSide(level, original, origState, PufikChestSide.RIGHT);
+
+        SimpleContainer leftInv = PufikBeeController.getOrCreateCargoContainer(original, origState, PufikChestSide.LEFT);
+        SimpleContainer rightInv = PufikBeeController.getOrCreateCargoContainer(original, origState, PufikChestSide.RIGHT);
+        leftInv.setItem(0, new ItemStack(Items.NETHERITE_PICKAXE, 1));
+        leftInv.setItem(42, new ItemStack(Items.ENDER_PEARL, 12));
+        rightInv.setItem(10, new ItemStack(Items.GOLDEN_CARROT, 32));
+
+        // 1. Save full entity NBT and reload into a fresh Bee
+        CompoundTag saved = new CompoundTag();
+        original.saveWithoutId(saved);
+        original.discard();
+
+        Bee reloaded = EntityType.BEE.create(level);
+        if (reloaded == null) {
+            throw new IllegalStateException("Failed to create reloaded Pufik");
+        }
+        reloaded.load(saved);
+        reloaded.moveTo(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5, 0.0f, 0.0f);
+        reloaded.setNoAi(true);
+        level.addFreshEntity(reloaded);
+        MobModuleSpawnService.onEntityLoad(reloaded, level, 9_000_000L);
+
+        Runnable doCleanup = () -> {
+            List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(18.0));
+            List<net.minecraft.world.entity.Entity> all = new ArrayList<>();
+            all.add(reloaded);
+            all.addAll(drops);
+            IsDeathTestHelper.cleanup(level, placed, prevDiff, all, server, new AABB(base).inflate(18.0));
+        };
+
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                PufikBeeModule.getLeftChestCount(reloaded) == 2
+                        && PufikBeeModule.getRightChestCount(reloaded) == 1
+                        && PufikBeeModule.getTotalChestCount(reloaded) == 3
+                        && Math.abs(PufikBeeModule.getChestSpeedMultiplier(reloaded) - 0.55) < 1e-6,
+                "Reloaded Pufik must restore exact 2 left + 1 right chest counts and 0.55x speed", doCleanup);
+
+        // 2. Kill reloaded Pufik WITHOUT even opening containers first -> must drop all items, 3 chests & saddle!
+        reloaded.kill();
+
+        List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(14.0));
+        int chestsDropped = 0;
+        int saddlesDropped = 0;
+        int pickaxesDropped = 0;
+        int pearlsDropped = 0;
+        int carrotsDropped = 0;
+        for (ItemEntity drop : drops) {
+            ItemStack st = drop.getItem();
+            if (st.is(Items.CHEST)) {
+                chestsDropped += st.getCount();
+            } else if (st.is(Items.SADDLE)) {
+                saddlesDropped += st.getCount();
+            } else if (st.is(Items.NETHERITE_PICKAXE)) {
+                pickaxesDropped += st.getCount();
+            } else if (st.is(Items.ENDER_PEARL)) {
+                pearlsDropped += st.getCount();
+            } else if (st.is(Items.GOLDEN_CARROT)) {
+                carrotsDropped += st.getCount();
+            }
+        }
+
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                chestsDropped == 3
+                        && saddlesDropped == 1
+                        && pickaxesDropped == 1
+                        && pearlsDropped == 12
+                        && carrotsDropped == 32,
+                "Death drops mismatch: chests=" + chestsDropped + " saddles=" + saddlesDropped
+                        + " pickaxes=" + pickaxesDropped + " pearls=" + pearlsDropped
+                        + " carrots=" + carrotsDropped,
+                doCleanup);
 
         doCleanup.run();
         helper.succeed();

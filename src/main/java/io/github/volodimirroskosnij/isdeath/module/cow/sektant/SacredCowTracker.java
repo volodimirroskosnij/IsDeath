@@ -10,12 +10,12 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Allocation-free per-level registry of active Sacred Cows backed by a compact {@link ArrayList},
- * allowing any number of Guardians to find the nearest Sacred Cow in {@code O(k)} without chunk scans
- * or iterator/hash overhead while letting unloaded levels be garbage-collected automatically.
+ * with a lock-free fast path whenever no Sacred Cows exist so Guardian Cows pay zero synchronization cost.
  */
 public final class SacredCowTracker {
 
     private static final Map<ServerLevel, ArrayList<Cow>> BY_LEVEL = new WeakHashMap<>();
+    private static volatile int totalTrackedSacredCows;
 
     private SacredCowTracker() {
     }
@@ -34,6 +34,7 @@ public final class SacredCowTracker {
             }
         }
         list.add(sacredCow);
+        totalTrackedSacredCows++;
     }
 
     public static synchronized void unregister(ServerLevel level, UUID cowId) {
@@ -44,6 +45,7 @@ public final class SacredCowTracker {
         for (int i = list.size() - 1; i >= 0; i--) {
             if (list.get(i).getUUID().equals(cowId)) {
                 swapRemove(list, i);
+                totalTrackedSacredCows = Math.max(0, totalTrackedSacredCows - 1);
                 break;
             }
         }
@@ -56,7 +58,15 @@ public final class SacredCowTracker {
      * Finds the nearest alive, active Sacred Cow in {@code level} within {@code maxRange} blocks.
      */
     @Nullable
-    public static synchronized Cow findNearestSacredCow(ServerLevel level, Cow searcher, double maxRange) {
+    public static Cow findNearestSacredCow(ServerLevel level, Cow searcher, double maxRange) {
+        if (totalTrackedSacredCows == 0) {
+            return null;
+        }
+        return findNearestSacredCowLocked(level, searcher, maxRange);
+    }
+
+    @Nullable
+    private static synchronized Cow findNearestSacredCowLocked(ServerLevel level, Cow searcher, double maxRange) {
         ArrayList<Cow> list = BY_LEVEL.get(level);
         if (list == null || list.isEmpty()) {
             return null;
@@ -71,6 +81,7 @@ public final class SacredCowTracker {
                     || candidate.level() != level
                     || !SektantCowModule.isSacredCow(candidate)) {
                 swapRemove(list, i);
+                totalTrackedSacredCows = Math.max(0, totalTrackedSacredCows - 1);
                 continue;
             }
             if (candidate == searcher) {
@@ -88,7 +99,14 @@ public final class SacredCowTracker {
         return best;
     }
 
-    public static synchronized int countTracked(ServerLevel level) {
+    public static int countTracked(ServerLevel level) {
+        if (totalTrackedSacredCows == 0) {
+            return 0;
+        }
+        return countTrackedLocked(level);
+    }
+
+    private static synchronized int countTrackedLocked(ServerLevel level) {
         ArrayList<Cow> list = BY_LEVEL.get(level);
         return list == null ? 0 : list.size();
     }

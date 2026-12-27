@@ -66,7 +66,9 @@ final class MoleOreController {
                 runtime.lastOreScanTick = mob.tickCount;
                 BlockPos seed = MoleOreHelper.findNearestOre(
                         level, mob.blockPosition(), runtime.ignoredOresUntilTick, mob.tickCount);
-                startOreVeinLock(level, mob, runtime, seed);
+                if (!startOreVeinLock(level, mob, runtime, seed)) {
+                    runtime.nextOreSearchTick = mob.tickCount + (MoleOreHelper.ORE_SCAN_INTERVAL_TICKS * 2L);
+                }
             }
             if (runtime.targetOrePos == null) {
                 return false;

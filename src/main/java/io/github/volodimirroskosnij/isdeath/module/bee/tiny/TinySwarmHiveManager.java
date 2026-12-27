@@ -4,6 +4,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -60,8 +61,151 @@ public final class TinySwarmHiveManager {
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<ServerLevel, Map<BlockPos, CachedHiveCount>> HIVE_COUNT_CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, ArrayList<Bee>> ACTIVE_TINY_BEES = new WeakHashMap<>();
+    private static volatile int totalActiveTinyBees;
 
     private TinySwarmHiveManager() {
+    }
+
+    public static synchronized void registerActiveTinyBee(ServerLevel level, Bee bee) {
+        ArrayList<Bee> list = ACTIVE_TINY_BEES.computeIfAbsent(level, ignored -> new ArrayList<>(16));
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i) == bee) {
+                return;
+            }
+        }
+        list.add(bee);
+        totalActiveTinyBees++;
+    }
+
+    public static synchronized void unregisterActiveTinyBee(ServerLevel level, Bee bee) {
+        ArrayList<Bee> list = ACTIVE_TINY_BEES.get(level);
+        if (list == null) {
+            return;
+        }
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i) == bee) {
+                int last = list.size() - 1;
+                if (i != last) {
+                    list.set(i, list.get(last));
+                }
+                list.remove(last);
+                totalActiveTinyBees = Math.max(0, totalActiveTinyBees - 1);
+                break;
+            }
+        }
+        if (list.isEmpty()) {
+            ACTIVE_TINY_BEES.remove(level);
+        }
+    }
+
+    /**
+     * Returns all alive Tiny Bees in {@code level} within {@code radius} blocks of {@code origin}
+     * (excluding {@code origin}), with a lock-free O(1) fast path when zero Tiny Bees exist.
+     */
+    public static List<Bee> findTinyBeesWithin(ServerLevel level, Bee origin, double radius) {
+        if (totalActiveTinyBees == 0) {
+            return List.of();
+        }
+        return findTinyBeesWithinLocked(level, origin, radius * radius);
+    }
+
+    private static synchronized List<Bee> findTinyBeesWithinLocked(
+            ServerLevel level,
+            Bee origin,
+            double radiusSqr
+    ) {
+        ArrayList<Bee> list = ACTIVE_TINY_BEES.get(level);
+        if (list == null || list.isEmpty()) {
+            return List.of();
+        }
+        List<Bee> found = null;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Bee candidate = list.get(i);
+            if (candidate.isRemoved() || !candidate.isAlive() || candidate.level() != level
+                    || !TinyBeeModule.isTinyBee(candidate)) {
+                int last = list.size() - 1;
+                if (i != last) {
+                    list.set(i, list.get(last));
+                }
+                list.remove(last);
+                totalActiveTinyBees = Math.max(0, totalActiveTinyBees - 1);
+                continue;
+            }
+            if (candidate != origin && candidate.distanceToSqr(origin) <= radiusSqr) {
+                if (found == null) {
+                    found = new ArrayList<>(4);
+                }
+                found.add(candidate);
+            }
+        }
+        if (list.isEmpty()) {
+            ACTIVE_TINY_BEES.remove(level);
+        }
+        return found != null ? found : List.of();
+    }
+
+    public static boolean isHiveIntactCached(Level level, Bee bee, @Nullable BlockPos hivePos) {
+        if (hivePos == null) {
+            return false;
+        }
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        long now = level.getGameTime();
+        if (runtime != null && runtime.nextHiveCheckTick == now) {
+            return runtime.hiveIntactCached;
+        }
+        boolean intact = isIntactHive(level, hivePos);
+        if (runtime != null) {
+            runtime.hiveIntactCached = intact;
+            runtime.nextHiveCheckTick = now;
+        }
+        return intact;
+    }
+
+    static boolean refreshAndCheckHiveIntact(Level level, Bee bee, @Nullable BlockPos hivePos) {
+        boolean intact = isIntactHive(level, hivePos);
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null) {
+            runtime.hiveIntactCached = intact;
+            runtime.nextHiveCheckTick = level.getGameTime();
+        }
+        return intact;
+    }
+
+    static void ensureActiveRegistered(ServerLevel level, Bee bee) {
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null && runtime.activeRegistered) {
+            return;
+        }
+        registerActiveTinyBee(level, bee);
+        if (runtime != null) {
+            runtime.activeRegistered = true;
+        }
+    }
+
+    @Nullable
+    private static TinyBeeRuntimeState getOrCreateRuntimeState(@Nullable Bee bee) {
+        if (!(bee instanceof IsDeathMobData data)) {
+            return null;
+        }
+        if (data.isdeath$getRuntimeData() instanceof TinyBeeRuntimeState existing) {
+            return existing;
+        }
+        TinyBeeRuntimeState created = new TinyBeeRuntimeState();
+        data.isdeath$setRuntimeData(created);
+        return created;
+    }
+
+    public static UUID ensureSwarmId(Bee bee, CompoundTag state) {
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null && runtime.swarmId != null) {
+            return runtime.swarmId;
+        }
+        UUID id = ensureSwarmId(state, bee.getRandom());
+        if (runtime != null) {
+            runtime.swarmId = id;
+        }
+        return id;
     }
 
     public static UUID ensureSwarmId(CompoundTag state, RandomSource random) {
@@ -74,6 +218,20 @@ public final class TinySwarmHiveManager {
     }
 
     @Nullable
+    public static BlockPos getBoundHivePos(Bee bee, CompoundTag state) {
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null && runtime.hivePosCached) {
+            return runtime.boundHivePos;
+        }
+        BlockPos pos = getBoundHivePos(state);
+        if (runtime != null) {
+            runtime.boundHivePos = pos;
+            runtime.hivePosCached = true;
+        }
+        return pos;
+    }
+
+    @Nullable
     public static BlockPos getBoundHivePos(CompoundTag state) {
         if (!state.getBoolean(TAG_HAS_HIVE)) {
             return null;
@@ -82,29 +240,54 @@ public final class TinySwarmHiveManager {
     }
 
     public static void bindToHive(Bee bee, CompoundTag state, BlockPos hivePos, @Nullable UUID swarmId) {
+        BlockPos immutableHive = hivePos.immutable();
         state.putBoolean(TAG_HAS_HIVE, true);
-        state.putInt(TAG_HIVE_X, hivePos.getX());
-        state.putInt(TAG_HIVE_Y, hivePos.getY());
-        state.putInt(TAG_HIVE_Z, hivePos.getZ());
+        state.putInt(TAG_HIVE_X, immutableHive.getX());
+        state.putInt(TAG_HIVE_Y, immutableHive.getY());
+        state.putInt(TAG_HIVE_Z, immutableHive.getZ());
+        UUID effectiveSwarm;
         if (swarmId != null) {
             state.putUUID(TAG_SWARM_ID, swarmId);
+            effectiveSwarm = swarmId;
         } else {
-            ensureSwarmId(state, bee.getRandom());
+            effectiveSwarm = ensureSwarmId(state, bee.getRandom());
+        }
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null) {
+            runtime.boundHivePos = immutableHive;
+            runtime.hivePosCached = true;
+            runtime.swarmId = effectiveSwarm;
+            runtime.hiveIntactCached = true;
+            runtime.nextHiveCheckTick = -1L;
         }
         if (bee.level() instanceof ServerLevel serverLevel) {
-            invalidateHiveCountCache(serverLevel, hivePos);
+            invalidateHiveCountCache(serverLevel, immutableHive);
         }
     }
 
     public static void clearBoundHive(Bee bee, CompoundTag state, long gameTime) {
-        BlockPos prev = getBoundHivePos(state);
+        BlockPos prev = getBoundHivePos(bee, state);
         state.putBoolean(TAG_HAS_HIVE, false);
         state.remove(TAG_HIVE_X);
         state.remove(TAG_HIVE_Y);
         state.remove(TAG_HIVE_Z);
         state.putLong(TAG_HIVE_LOST_TICK, gameTime);
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null) {
+            runtime.boundHivePos = null;
+            runtime.hivePosCached = true;
+            runtime.hiveIntactCached = false;
+            runtime.nextHiveCheckTick = -1L;
+        }
         if (prev != null && bee.level() instanceof ServerLevel serverLevel) {
             invalidateHiveCountCache(serverLevel, prev);
+        }
+    }
+
+    static void updateCachedSwarmId(Bee bee, UUID swarmId) {
+        TinyBeeRuntimeState runtime = getOrCreateRuntimeState(bee);
+        if (runtime != null) {
+            runtime.swarmId = swarmId;
         }
     }
 
@@ -152,7 +335,7 @@ public final class TinySwarmHiveManager {
             if (!bee.isAlive() || !TinyBeeModule.isTinyBee(bee) || !(bee instanceof IsDeathMobData data)) {
                 return false;
             }
-            BlockPos bound = getBoundHivePos(data.isdeath$getModuleState());
+            BlockPos bound = getBoundHivePos(bee, data.isdeath$getModuleState());
             return hivePos.equals(bound);
         });
         return bees.size();
@@ -170,12 +353,12 @@ public final class TinySwarmHiveManager {
             if (!bee.isAlive() || !TinyBeeModule.isTinyBee(bee) || !(bee instanceof IsDeathMobData data)) {
                 return false;
             }
-            return hivePos.equals(getBoundHivePos(data.isdeath$getModuleState()));
+            return hivePos.equals(getBoundHivePos(bee, data.isdeath$getModuleState()));
         });
         for (Bee member : bees) {
             CompoundTag memberState = ((IsDeathMobData) member).isdeath$getModuleState();
             if (memberState.hasUUID(TAG_SWARM_ID)) {
-                return memberState.getUUID(TAG_SWARM_ID);
+                return ensureSwarmId(member, memberState);
             }
         }
         return null;
@@ -223,7 +406,7 @@ public final class TinySwarmHiveManager {
     }
 
     public static boolean tryBindInitialHive(ServerLevel level, Bee bee, CompoundTag state) {
-        BlockPos existing = getBoundHivePos(state);
+        BlockPos existing = getBoundHivePos(bee, state);
         if (existing != null) {
             if (isIntactHive(level, existing)) {
                 return true;
@@ -235,7 +418,7 @@ public final class TinySwarmHiveManager {
         // Prefer vanilla hive if the bee already belonged to one and it still has room
         BlockPos vanillaHive = bee.getHivePos();
         if (vanillaHive != null && isIntactHive(level, vanillaHive)
-                && countLiveBeesForHive(level, vanillaHive) < MAX_SWARM_SIZE) {
+                && getCachedLiveBeeCount(level, vanillaHive) < MAX_SWARM_SIZE) {
             UUID existingSwarm = findSwarmIdForHive(level, vanillaHive);
             bindToHive(bee, state, vanillaHive, existingSwarm);
             return true;
@@ -268,7 +451,9 @@ public final class TinySwarmHiveManager {
         if (lastBreed != null && now - lastBreed < REPLENISH_COOLDOWN_TICKS) {
             return false;
         }
-        if (countLiveBeesForHive(level, hivePos) >= MAX_SWARM_SIZE) {
+        if (getCachedLiveBeeCount(level, hivePos) >= MAX_SWARM_SIZE) {
+            // Put full hive on cooldown so hovering bees do not rescan 36 chunks every single tick
+            cooldowns.put(hivePos.immutable(), now);
             return false;
         }
 
@@ -284,7 +469,7 @@ public final class TinySwarmHiveManager {
         child.setAge(0);
         child.setBaby(false);
         child.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, parent.getRandom().nextFloat() * 360.0f, 0.0f);
-        UUID swarmId = ensureSwarmId(parentState, parent.getRandom());
+        UUID swarmId = ensureSwarmId(parent, parentState);
 
         childData.isdeath$setRolled(true);
         childData.isdeath$setModuleId(TinyBeeModule.ID);
@@ -322,11 +507,12 @@ public final class TinySwarmHiveManager {
         if (cooldowns != null) {
             cooldowns.remove(hivePos);
         }
+        invalidateHiveCountCache(level, hivePos);
     }
 
     @Nullable
     public static Vec3 computeHomelessPackCenter(ServerLevel level, Bee self, CompoundTag selfState) {
-        UUID swarmId = ensureSwarmId(selfState, self.getRandom());
+        UUID swarmId = ensureSwarmId(self, selfState);
         AABB box = self.getBoundingBox().inflate(PACK_COHESION_SCAN_RADIUS);
         List<Bee> allies = level.getEntitiesOfClass(Bee.class, box, other -> {
             if (other == self || !other.isAlive() || !TinyBeeModule.isTinyBee(other)) {
@@ -336,9 +522,8 @@ public final class TinySwarmHiveManager {
                 return false;
             }
             CompoundTag otherState = data.isdeath$getModuleState();
-            return getBoundHivePos(otherState) == null
-                    && otherState.hasUUID(TAG_SWARM_ID)
-                    && swarmId.equals(otherState.getUUID(TAG_SWARM_ID));
+            return getBoundHivePos(other, otherState) == null
+                    && swarmId.equals(ensureSwarmId(other, otherState));
         });
 
         if (allies.isEmpty()) {
@@ -348,14 +533,16 @@ public final class TinySwarmHiveManager {
                             && other.isAlive()
                             && TinyBeeModule.isTinyBee(other)
                             && other instanceof IsDeathMobData data
-                            && getBoundHivePos(data.isdeath$getModuleState()) == null
+                            && getBoundHivePos(other, data.isdeath$getModuleState()) == null
             );
             if (strayHomeless.isEmpty()) {
                 return null;
             }
-            CompoundTag firstState = ((IsDeathMobData) strayHomeless.get(0)).isdeath$getModuleState();
-            UUID sharedId = ensureSwarmId(firstState, self.getRandom());
+            Bee firstBee = strayHomeless.get(0);
+            CompoundTag firstState = ((IsDeathMobData) firstBee).isdeath$getModuleState();
+            UUID sharedId = ensureSwarmId(firstBee, firstState);
             selfState.putUUID(TAG_SWARM_ID, sharedId);
+            updateCachedSwarmId(self, sharedId);
             allies = strayHomeless;
         }
 

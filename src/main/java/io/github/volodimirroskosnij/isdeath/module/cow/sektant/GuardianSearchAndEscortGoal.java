@@ -28,13 +28,15 @@ public final class GuardianSearchAndEscortGoal extends Goal {
     private static final double PILGRIMAGE_WALK_SPEED = 1.05;
     private static final int REPATH_INTERVAL_TICKS = 10;
     private static final int RECRUIT_SCAN_INTERVAL_TICKS = 20;
-    private static final int SEARCH_WANDER_COOLDOWN_TICKS = 35;
+    private static final int RECRUIT_EMPTY_BACKOFF_MAX_TICKS = 60;
+    private static final int SEARCH_WANDER_COOLDOWN_TICKS = 50;
 
     private final Cow cow;
     @Nullable
     private Cow cachedRecruit;
     private int repathCooldown;
     private int recruitScanCooldown;
+    private int currentRecruitInterval = RECRUIT_SCAN_INTERVAL_TICKS;
     private int wanderCooldown;
 
     public GuardianSearchAndEscortGoal(Cow cow) {
@@ -94,9 +96,9 @@ public final class GuardianSearchAndEscortGoal extends Goal {
             Vec3 dest = DefaultRandomPos.getPos(cow, 20, 7);
             if (dest != null) {
                 cow.getNavigation().moveTo(dest.x, dest.y, dest.z, PILGRIMAGE_WALK_SPEED);
-                wanderCooldown = SEARCH_WANDER_COOLDOWN_TICKS + cow.getRandom().nextInt(25);
+                wanderCooldown = SEARCH_WANDER_COOLDOWN_TICKS + cow.getRandom().nextInt(35);
             } else {
-                wanderCooldown = 15;
+                wanderCooldown = 20;
             }
         }
     }
@@ -144,8 +146,13 @@ public final class GuardianSearchAndEscortGoal extends Goal {
             recruitScanCooldown--;
             return null;
         }
-        recruitScanCooldown = RECRUIT_SCAN_INTERVAL_TICKS;
         this.cachedRecruit = findNearestPlainCow(level);
+        if (this.cachedRecruit != null) {
+            this.currentRecruitInterval = RECRUIT_SCAN_INTERVAL_TICKS;
+        } else {
+            this.currentRecruitInterval = Math.min(RECRUIT_EMPTY_BACKOFF_MAX_TICKS, this.currentRecruitInterval + 20);
+        }
+        recruitScanCooldown = this.currentRecruitInterval;
         return this.cachedRecruit;
     }
 

@@ -1,6 +1,11 @@
 package io.github.volodimirroskosnij.isdeath.module.zombie.mole;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -30,6 +35,9 @@ public final class MoleTargetGoal extends TargetGoal {
     private static final TargetingConditions WALLHACK_CONDITIONS = TargetingConditions.forCombat()
             .range(TARGET_RANGE)
             .ignoreLineOfSight();
+
+    private static final Map<ServerLevel, ArrayList<Mob>> TRACKED_TARGETS_BY_LEVEL = new WeakHashMap<>();
+    private static volatile int totalTrackedTargets;
 
     @Nullable
     private LivingEntity pendingTarget;
@@ -63,6 +71,40 @@ public final class MoleTargetGoal extends TargetGoal {
         return threshold * threshold <= currentDistSqr;
     }
 
+    public static boolean isTrackableNonPlayerTarget(@Nullable Entity entity) {
+        return entity instanceof AbstractVillager
+                || entity instanceof IronGolem
+                || entity instanceof Turtle;
+    }
+
+    public static synchronized void trackNonPlayerTarget(ServerLevel level, Mob mob) {
+        ArrayList<Mob> list = TRACKED_TARGETS_BY_LEVEL.computeIfAbsent(level, ignored -> new ArrayList<>(4));
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i) == mob) {
+                return;
+            }
+        }
+        list.add(mob);
+        totalTrackedTargets++;
+    }
+
+    public static synchronized void untrackNonPlayerTarget(ServerLevel level, Mob mob) {
+        ArrayList<Mob> list = TRACKED_TARGETS_BY_LEVEL.get(level);
+        if (list == null) {
+            return;
+        }
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i) == mob) {
+                swapRemove(list, i);
+                totalTrackedTargets = Math.max(0, totalTrackedTargets - 1);
+                break;
+            }
+        }
+        if (list.isEmpty()) {
+            TRACKED_TARGETS_BY_LEVEL.remove(level);
+        }
+    }
+
     public static boolean isNonPlayerZombieTarget(LivingEntity entity) {
         if (entity instanceof AbstractVillager || entity instanceof IronGolem) {
             return true;
@@ -86,6 +128,9 @@ public final class MoleTargetGoal extends TargetGoal {
 
     @Nullable
     public static LivingEntity findNearestNonPlayerTarget(Mob mob) {
+        if (mob.level() instanceof ServerLevel serverLevel) {
+            return findNearestTrackedNonPlayerTarget(serverLevel, mob);
+        }
         AABB searchArea = mob.getBoundingBox().inflate(TARGET_RANGE, TARGET_RANGE, TARGET_RANGE);
         LivingEntity best = null;
         double bestDistSqr = TARGET_RANGE_SQR;
@@ -101,6 +146,52 @@ public final class MoleTargetGoal extends TargetGoal {
             }
         }
         return best;
+    }
+
+    @Nullable
+    private static LivingEntity findNearestTrackedNonPlayerTarget(ServerLevel level, Mob mob) {
+        if (totalTrackedTargets == 0) {
+            return null;
+        }
+        return findNearestTrackedNonPlayerTargetLocked(level, mob);
+    }
+
+    @Nullable
+    private static synchronized LivingEntity findNearestTrackedNonPlayerTargetLocked(ServerLevel level, Mob mob) {
+        ArrayList<Mob> list = TRACKED_TARGETS_BY_LEVEL.get(level);
+        if (list == null || list.isEmpty()) {
+            return null;
+        }
+        LivingEntity best = null;
+        double bestDistSqr = TARGET_RANGE_SQR;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Mob candidate = list.get(i);
+            if (candidate.isRemoved() || !candidate.isAlive() || candidate.level() != level) {
+                swapRemove(list, i);
+                totalTrackedTargets = Math.max(0, totalTrackedTargets - 1);
+                continue;
+            }
+            if (!isNonPlayerZombieTarget(candidate)) {
+                continue;
+            }
+            double distSqr = mob.distanceToSqr(candidate);
+            if (distSqr <= bestDistSqr && WALLHACK_CONDITIONS.test(mob, candidate)) {
+                bestDistSqr = distSqr;
+                best = candidate;
+            }
+        }
+        if (list.isEmpty()) {
+            TRACKED_TARGETS_BY_LEVEL.remove(level);
+        }
+        return best;
+    }
+
+    private static void swapRemove(ArrayList<Mob> list, int index) {
+        int last = list.size() - 1;
+        if (index != last) {
+            list.set(index, list.get(last));
+        }
+        list.remove(last);
     }
 
     @Nullable

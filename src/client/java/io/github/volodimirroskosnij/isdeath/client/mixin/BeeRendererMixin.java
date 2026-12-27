@@ -1,5 +1,6 @@
 package io.github.volodimirroskosnij.isdeath.client.mixin;
 
+import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikCargoChestLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikSaddleLayer;
 import net.minecraft.client.model.BeeModel;
 import net.minecraft.client.renderer.entity.BeeRenderer;
@@ -24,5 +25,6 @@ public abstract class BeeRendererMixin extends MobRenderer<Bee, BeeModel<Bee>> {
     @Inject(method = "<init>", at = @At("TAIL"))
     private void isdeath$addPufikSaddleLayer(EntityRendererProvider.Context context, CallbackInfo ci) {
         this.addLayer(new PufikSaddleLayer(this));
+        this.addLayer(new PufikCargoChestLayer(this));
     }
 }

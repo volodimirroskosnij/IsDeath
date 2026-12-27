@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -14,6 +15,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -70,40 +73,39 @@ public final class PufikFlockGoal extends Goal {
             return;
         }
         CompoundTag state = data.isdeath$getModuleState();
-        String mode = state.getString(PufikBeeController.TAG_FLOCK_MODE);
-        if (PufikBeeController.MODE_MEADOW_REST.equals(mode)
-                && state.getBoolean(PufikBeeController.TAG_HAS_MEADOW)) {
-            tickMeadowRest(level, state);
+        PufikRuntimeState rt = PufikBeeController.ensureFlockStateLoaded(this.bee, state);
+        if (rt.meadowRest && rt.meadowPos != null) {
+            tickMeadowRest(level, state, rt);
         } else {
-            tickHighAltitudeMigration(level, state);
+            tickHighAltitudeMigration(level, state, rt);
         }
     }
 
-    private void tickHighAltitudeMigration(ServerLevel level, CompoundTag state) {
-        List<Bee> flockMates = findNearbyWildFlock(level);
+    private void tickHighAltitudeMigration(ServerLevel level, CompoundTag state, PufikRuntimeState rt) {
+        List<Bee> flockMates = findNearbyWildFlock(level, rt);
 
         // If any flockmate already settled on a flower meadow, descend and join them
-        for (Bee mate : flockMates) {
-            CompoundTag mateState = ((IsDeathMobData) mate).isdeath$getModuleState();
-            if (PufikBeeController.MODE_MEADOW_REST.equals(mateState.getString(PufikBeeController.TAG_FLOCK_MODE))
-                    && mateState.getBoolean(PufikBeeController.TAG_HAS_MEADOW)
-                    && state.getInt(PufikBeeController.TAG_MEADOW_COOLDOWN_TICKS) <= 0) {
-                BlockPos mateMeadow = new BlockPos(
-                        mateState.getInt(PufikBeeController.TAG_MEADOW_X),
-                        mateState.getInt(PufikBeeController.TAG_MEADOW_Y),
-                        mateState.getInt(PufikBeeController.TAG_MEADOW_Z)
-                );
-                int remaining = Math.max(
-                        PufikBeeController.MIN_MEADOW_REST_TICKS / 2,
-                        mateState.getInt(PufikBeeController.TAG_MEADOW_REST_TICKS)
-                );
-                enterMeadowRest(state, mateMeadow, remaining);
-                return;
+        if (rt.meadowCooldownTicks <= 0) {
+            for (int i = 0, size = flockMates.size(); i < size; i++) {
+                Bee mate = flockMates.get(i);
+                if (!mate.isAlive() || !(mate instanceof IsDeathMobData mateData)) {
+                    continue;
+                }
+                PufikRuntimeState mateRt = PufikBeeController.ensureFlockStateLoaded(
+                        mate, mateData.isdeath$getModuleState());
+                if (mateRt.meadowRest && mateRt.meadowPos != null) {
+                    int remaining = Math.max(
+                            PufikBeeController.MIN_MEADOW_REST_TICKS / 2,
+                            mateRt.meadowRestTicks
+                    );
+                    enterMeadowRest(state, rt, mateRt.meadowPos, remaining);
+                    return;
+                }
             }
         }
 
         // Periodically scan terrain below for a flower meadow biome or cluster of >= 5 flowers
-        if (state.getInt(PufikBeeController.TAG_MEADOW_COOLDOWN_TICKS) <= 0
+        if (rt.meadowCooldownTicks <= 0
                 && Math.floorMod(this.bee.tickCount + this.bee.getId(), MEADOW_SCAN_INTERVAL_TICKS) == 0) {
             BlockPos meadow = findFlowerMeadowBelow(level, this.bee.getBlockX(), this.bee.getBlockZ());
             if (meadow != null) {
@@ -111,20 +113,20 @@ public final class PufikFlockGoal extends Goal {
                         + this.bee.getRandom().nextInt(
                                 PufikBeeController.MAX_MEADOW_REST_TICKS
                                         - PufikBeeController.MIN_MEADOW_REST_TICKS + 1);
-                enterMeadowRest(state, meadow, restTicks);
+                enterMeadowRest(state, rt, meadow, restTicks);
                 return;
             }
         }
 
         // Align migration heading with flock leader (lowest UUID) so flocks travel together
-        double dirX = state.getDouble(PufikBeeController.TAG_MIGRATION_DIR_X);
-        double dirZ = state.getDouble(PufikBeeController.TAG_MIGRATION_DIR_Z);
+        double dirX = rt.migrationDirX;
+        double dirZ = rt.migrationDirZ;
         if (dirX * dirX + dirZ * dirZ < 0.01) {
             double angle = this.bee.getRandom().nextDouble() * Math.PI * 2.0;
             dirX = Math.cos(angle);
             dirZ = Math.sin(angle);
-            state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_X, dirX);
-            state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_Z, dirZ);
+            rt.migrationDirX = dirX;
+            rt.migrationDirZ = dirZ;
         }
 
         Bee leader = this.bee;
@@ -132,7 +134,8 @@ public final class PufikFlockGoal extends Goal {
         double sumZ = this.bee.getZ();
         double sepX = 0.0;
         double sepZ = 0.0;
-        for (Bee mate : flockMates) {
+        for (int i = 0, size = flockMates.size(); i < size; i++) {
+            Bee mate = flockMates.get(i);
             sumX += mate.getX();
             sumZ += mate.getZ();
             if (mate.getUUID().compareTo(leader.getUUID()) < 0) {
@@ -140,18 +143,20 @@ public final class PufikFlockGoal extends Goal {
             }
             double dx = this.bee.getX() - mate.getX();
             double dz = this.bee.getZ() - mate.getZ();
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist > 0.01 && dist < SEPARATION_DISTANCE) {
+            double distSqr = dx * dx + dz * dz;
+            if (distSqr > 1.0E-4 && distSqr < SEPARATION_DISTANCE * SEPARATION_DISTANCE) {
+                double dist = Math.sqrt(distSqr);
                 double push = (SEPARATION_DISTANCE - dist) / SEPARATION_DISTANCE;
                 sepX += (dx / dist) * push;
                 sepZ += (dz / dist) * push;
             }
         }
 
-        if (leader != this.bee) {
-            CompoundTag leaderState = ((IsDeathMobData) leader).isdeath$getModuleState();
-            double ldx = leaderState.getDouble(PufikBeeController.TAG_MIGRATION_DIR_X);
-            double ldz = leaderState.getDouble(PufikBeeController.TAG_MIGRATION_DIR_Z);
+        if (leader != this.bee && leader instanceof IsDeathMobData leaderData) {
+            PufikRuntimeState leaderRt = PufikBeeController.ensureFlockStateLoaded(
+                    leader, leaderData.isdeath$getModuleState());
+            double ldx = leaderRt.migrationDirX;
+            double ldz = leaderRt.migrationDirZ;
             if (ldx * ldx + ldz * ldz > 0.01) {
                 dirX = Mth.lerp(0.15, dirX, ldx);
                 dirZ = Mth.lerp(0.15, dirZ, ldz);
@@ -160,8 +165,8 @@ public final class PufikFlockGoal extends Goal {
                     dirX /= norm;
                     dirZ /= norm;
                 }
-                state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_X, dirX);
-                state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_Z, dirZ);
+                rt.migrationDirX = dirX;
+                rt.migrationDirZ = dirZ;
             }
         }
 
@@ -199,25 +204,24 @@ public final class PufikFlockGoal extends Goal {
         applySmoothFlight(new Vec3(steerX, steerY, steerZ));
     }
 
-    private void tickMeadowRest(ServerLevel level, CompoundTag state) {
-        int restTicks = state.getInt(PufikBeeController.TAG_MEADOW_REST_TICKS) - 1;
-        state.putInt(PufikBeeController.TAG_MEADOW_REST_TICKS, restTicks);
-        if (restTicks <= 0) {
-            state.putString(PufikBeeController.TAG_FLOCK_MODE, PufikBeeController.MODE_MIGRATING);
-            state.putBoolean(PufikBeeController.TAG_HAS_MEADOW, false);
-            state.putInt(PufikBeeController.TAG_MEADOW_COOLDOWN_TICKS, MEADOW_LEAVE_COOLDOWN_TICKS);
+    private void tickMeadowRest(ServerLevel level, CompoundTag state, PufikRuntimeState rt) {
+        rt.meadowRestTicks--;
+        if (rt.meadowRestTicks <= 0) {
+            rt.meadowRest = false;
+            rt.meadowPos = null;
+            rt.meadowCooldownTicks = MEADOW_LEAVE_COOLDOWN_TICKS;
             double newAngle = this.bee.getRandom().nextDouble() * Math.PI * 2.0;
-            state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_X, Math.cos(newAngle));
-            state.putDouble(PufikBeeController.TAG_MIGRATION_DIR_Z, Math.sin(newAngle));
+            rt.migrationDirX = Math.cos(newAngle);
+            rt.migrationDirZ = Math.sin(newAngle);
+            PufikBeeController.flushFlockStateToNbt(this.bee, state);
             this.meadowDriftTarget = null;
             return;
         }
 
-        BlockPos meadowPos = new BlockPos(
-                state.getInt(PufikBeeController.TAG_MEADOW_X),
-                state.getInt(PufikBeeController.TAG_MEADOW_Y),
-                state.getInt(PufikBeeController.TAG_MEADOW_Z)
-        );
+        BlockPos meadowPos = rt.meadowPos;
+        if (meadowPos == null) {
+            return;
+        }
         if (--this.meadowDriftTimer <= 0 || this.meadowDriftTarget == null
                 || this.bee.distanceToSqr(this.meadowDriftTarget) < 4.0) {
             this.meadowDriftTimer = 60 + this.bee.getRandom().nextInt(60);
@@ -240,13 +244,11 @@ public final class PufikFlockGoal extends Goal {
         applySmoothFlight(targetVel);
     }
 
-    private void enterMeadowRest(CompoundTag state, BlockPos meadowPos, int restTicks) {
-        state.putString(PufikBeeController.TAG_FLOCK_MODE, PufikBeeController.MODE_MEADOW_REST);
-        state.putBoolean(PufikBeeController.TAG_HAS_MEADOW, true);
-        state.putInt(PufikBeeController.TAG_MEADOW_X, meadowPos.getX());
-        state.putInt(PufikBeeController.TAG_MEADOW_Y, meadowPos.getY());
-        state.putInt(PufikBeeController.TAG_MEADOW_Z, meadowPos.getZ());
-        state.putInt(PufikBeeController.TAG_MEADOW_REST_TICKS, restTicks);
+    private void enterMeadowRest(CompoundTag state, PufikRuntimeState rt, BlockPos meadowPos, int restTicks) {
+        rt.meadowRest = true;
+        rt.meadowPos = meadowPos.immutable();
+        rt.meadowRestTicks = restTicks;
+        PufikBeeController.flushFlockStateToNbt(this.bee, state);
         this.meadowDriftTarget = null;
         this.meadowDriftTimer = 0;
     }
@@ -264,8 +266,7 @@ public final class PufikFlockGoal extends Goal {
         return new Vec3(meadowPos.getX() + 0.5, meadowPos.getY() + 2.5, meadowPos.getZ() + 0.5);
     }
 
-    private List<Bee> findNearbyWildFlock(ServerLevel level) {
-        PufikRuntimeState runtime = PufikBeeController.getOrCreateRuntimeState(this.bee);
+    private List<Bee> findNearbyWildFlock(ServerLevel level, PufikRuntimeState runtime) {
         long now = level.getGameTime();
         if (runtime.nextFlockScanTick < 0L || now >= runtime.nextFlockScanTick) {
             runtime.nextFlockScanTick = now + FLOCK_SCAN_INTERVAL_TICKS;
@@ -301,16 +302,51 @@ public final class PufikFlockGoal extends Goal {
             return surfacePos;
         }
 
+        int minY = Math.max(level.getMinBuildHeight(), surfaceY - 1);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, surfaceY + 1);
+        int minCx = SectionPos.blockToSectionCoord(bx - 6);
+        int maxCx = SectionPos.blockToSectionCoord(bx + 6);
+        int minCz = SectionPos.blockToSectionCoord(bz - 6);
+        int maxCz = SectionPos.blockToSectionCoord(bz + 6);
+        int minSy = SectionPos.blockToSectionCoord(minY);
+        int maxSy = SectionPos.blockToSectionCoord(maxY);
+
         int flowers = 0;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -6; dz <= 6; dz++) {
-                    cursor.set(bx + dx, surfaceY + dy, bz + dz);
-                    if (level.getBlockState(cursor).is(BlockTags.FLOWERS)) {
-                        flowers++;
-                        if (flowers >= PufikBeeController.MEADOW_FLOWER_THRESHOLD) {
-                            return surfacePos;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            int xStart = Math.max(bx - 6, SectionPos.sectionToBlockCoord(cx));
+            int xEnd = Math.min(bx + 6, SectionPos.sectionToBlockCoord(cx) + 15);
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                int zStart = Math.max(bz - 6, SectionPos.sectionToBlockCoord(cz));
+                int zEnd = Math.min(bz + 6, SectionPos.sectionToBlockCoord(cz) + 15);
+                LevelChunkSection[] sections = chunk.getSections();
+                for (int sy = minSy; sy <= maxSy; sy++) {
+                    int secIdx = chunk.getSectionIndexFromSectionY(sy);
+                    if (secIdx < 0 || secIdx >= sections.length) {
+                        continue;
+                    }
+                    LevelChunkSection section = sections[secIdx];
+                    if (section == null || section.hasOnlyAir()
+                            || !section.maybeHas(s -> s.is(BlockTags.FLOWERS))) {
+                        continue;
+                    }
+                    int yStart = Math.max(minY, SectionPos.sectionToBlockCoord(sy));
+                    int yEnd = Math.min(maxY, SectionPos.sectionToBlockCoord(sy) + 15);
+                    for (int x = xStart; x <= xEnd; x++) {
+                        int lx = x & 15;
+                        for (int y = yStart; y <= yEnd; y++) {
+                            int ly = y & 15;
+                            for (int z = zStart; z <= zEnd; z++) {
+                                if (section.getBlockState(lx, ly, z & 15).is(BlockTags.FLOWERS)) {
+                                    flowers++;
+                                    if (flowers >= PufikBeeController.MEADOW_FLOWER_THRESHOLD) {
+                                        return surfacePos;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

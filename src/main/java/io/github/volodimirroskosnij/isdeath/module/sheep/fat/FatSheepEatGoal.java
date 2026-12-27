@@ -4,6 +4,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -28,12 +31,17 @@ import org.jetbrains.annotations.Nullable;
 public final class FatSheepEatGoal extends Goal {
 
     public static final int BITE_COOLDOWN_TICKS = 6;
-    private static final int IDLE_SCAN_COOLDOWN_TICKS = 6;
+    private static final int DISTANT_BITE_COOLDOWN_TICKS = 32;
+    private static final double ACTIVE_PLAYER_PROXIMITY_RADIUS = 40.0;
+    private static final int IDLE_SCAN_COOLDOWN_TICKS = 15;
+    private static final int ITEM_SCAN_INTERVAL_TICKS = 12;
+    private static final double LOCAL_REACQUIRE_MARGIN = 2.5;
     private static final double SEEK_SPEED_MODIFIER = 1.25;
 
     private final Sheep sheep;
     private int biteCooldown;
     private int idleScanCooldown;
+    private int itemScanCooldown;
     @Nullable
     private BlockPos soughtBlockPos;
     @Nullable
@@ -124,24 +132,29 @@ public final class FatSheepEatGoal extends Goal {
         }
 
         CompoundTag state = data.isdeath$getModuleState();
-        int eatCount = FatSheepController.getEatCount(state);
+        int eatCount = FatSheepController.getSyncedEatCount(this.sheep);
         boolean immobile = FatSheepGrowthMath.isImmobile(eatCount);
         double reach = FatSheepGrowthMath.computeEatReachBlocks(eatCount);
 
         if (this.biteCooldown > 0) {
             this.biteCooldown--;
         }
+        if (this.itemScanCooldown > 0) {
+            this.itemScanCooldown--;
+        }
 
         // 1. Fast bite check on anything within mouth/perimeter reach (works even while immobile!)
         if (this.biteCooldown <= 0) {
-            if (tryEatNearbyItem(level, state, reach) || tryEatNearbyBlock(level, state, reach)) {
-                this.biteCooldown = BITE_COOLDOWN_TICKS;
-                // Immediately re-acquire next nearby target without releasing goal if more buffet food exists
+            boolean ate = tryEatNearbyItem(level, state, reach) || tryEatNearbyBlock(level, state, reach);
+            if (ate) {
+                boolean nearPlayer = level.players().isEmpty()
+                        || level.hasNearbyAlivePlayer(
+                                this.sheep.getX(), this.sheep.getY(), this.sheep.getZ(),
+                                ACTIVE_PLAYER_PROXIMITY_RADIUS);
+                this.biteCooldown = nearPlayer ? BITE_COOLDOWN_TICKS : DISTANT_BITE_COOLDOWN_TICKS;
+                // Prefer cheap local re-acquire around mouth/perimeter before falling back to full radius
                 double nextRadius = immobile ? reach : FatSheepGrowthMath.computeSearchRadiusBlocks(eatCount);
-                this.soughtItem = findNearestEdibleItem(level, nextRadius);
-                this.soughtBlockPos = this.soughtItem == null
-                        ? findBestEdibleBlock(level, nextRadius, immobile)
-                        : null;
+                reacquireNextTargetAfterBite(level, reach, nextRadius, immobile);
                 return;
             }
         }
@@ -190,7 +203,16 @@ public final class FatSheepEatGoal extends Goal {
     }
 
     private boolean tryEatNearbyItem(ServerLevel level, CompoundTag state, double reach) {
-        ItemEntity itemEntity = findNearestEdibleItem(level, reach);
+        ItemEntity itemEntity = null;
+        if (this.soughtItem != null
+                && this.soughtItem.isAlive()
+                && FatSheepFoodHelper.isEdibleItem(this.soughtItem.getItem())
+                && horizontalDistSq(this.soughtItem.getX(), this.soughtItem.getZ()) <= reach * reach) {
+            itemEntity = this.soughtItem;
+        } else if (this.itemScanCooldown <= 0) {
+            this.itemScanCooldown = ITEM_SCAN_INTERVAL_TICKS;
+            itemEntity = findNearestEdibleItem(level, reach);
+        }
         if (itemEntity == null) {
             return false;
         }
@@ -212,7 +234,16 @@ public final class FatSheepEatGoal extends Goal {
     }
 
     private boolean tryEatNearbyBlock(ServerLevel level, CompoundTag state, double reach) {
-        BlockPos best = findBestEdibleBlock(level, reach, true);
+        BlockPos best = null;
+        if (this.soughtBlockPos != null
+                && level.isLoaded(this.soughtBlockPos)
+                && horizontalDistSq(this.soughtBlockPos.getX() + 0.5, this.soughtBlockPos.getZ() + 0.5)
+                <= reach * reach
+                && FatSheepFoodHelper.isEdibleBlock(level.getBlockState(this.soughtBlockPos))) {
+            best = this.soughtBlockPos;
+        } else {
+            best = findBestEdibleBlock(level, reach, true);
+        }
         if (best == null) {
             return false;
         }
@@ -226,11 +257,14 @@ public final class FatSheepEatGoal extends Goal {
         this.sheep.getLookControl().setLookAt(center.x, center.y, center.z, 35.0f, 35.0f);
 
         if (kind == FatSheepFoodHelper.BlockFoodKind.TURF_TO_DIRT) {
-            level.setBlock(best, Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(best, Blocks.DIRT.defaultBlockState(), 2);
         } else {
             removeEatenBlockCleanly(level, best, blockState);
         }
 
+        if (best.equals(this.soughtBlockPos)) {
+            this.soughtBlockPos = null;
+        }
         FatSheepController.onMealConsumed(this.sheep, state, kind.getHealthGain(), center, blockState, null);
         return true;
     }
@@ -269,48 +303,173 @@ public final class FatSheepEatGoal extends Goal {
         return best;
     }
 
+    private void reacquireNextTargetAfterBite(
+            ServerLevel level,
+            double reach,
+            double fullRadius,
+            boolean immobile
+    ) {
+        double localRadius = immobile ? reach : Math.min(fullRadius, reach + LOCAL_REACQUIRE_MARGIN);
+        if (this.soughtItem != null && !this.soughtItem.isAlive()) {
+            this.soughtItem = null;
+        }
+        if (this.soughtItem != null) {
+            this.soughtBlockPos = null;
+            return;
+        }
+
+        // Keep an already-chosen target if it survived the bite and remains within range
+        if (this.soughtBlockPos != null
+                && level.isLoaded(this.soughtBlockPos)
+                && FatSheepFoodHelper.isEdibleBlock(level.getBlockState(this.soughtBlockPos))
+                && horizontalDistSq(this.soughtBlockPos.getX() + 0.5, this.soughtBlockPos.getZ() + 0.5)
+                <= fullRadius * fullRadius) {
+            return;
+        }
+
+        this.soughtBlockPos = findBestEdibleBlock(level, localRadius, immobile);
+        if (this.soughtBlockPos != null || immobile || fullRadius <= localRadius) {
+            return;
+        }
+
+        // Local patch exhausted -> fall back to full search radius
+        this.soughtBlockPos = findBestEdibleBlock(level, fullRadius, false);
+        if (this.soughtBlockPos == null && this.itemScanCooldown <= 0) {
+            this.itemScanCooldown = ITEM_SCAN_INTERVAL_TICKS;
+            this.soughtItem = findNearestEdibleItem(level, fullRadius);
+        }
+    }
+
     @Nullable
     private BlockPos findBestEdibleBlock(ServerLevel level, double radius, boolean immediateBite) {
         int r = Math.max(1, Mth.ceil(radius));
-        int minY = Mth.floor(this.sheep.getY() - 1.1);
-        int maxY = Mth.floor(this.sheep.getY() + this.sheep.getBbHeight() + (immediateBite ? 0.85 : 1.5));
+        int minY = Math.max(level.getMinBuildHeight(), Mth.floor(this.sheep.getY() - 1.1));
+        int maxY = Math.min(
+                level.getMaxBuildHeight() - 1,
+                Mth.floor(this.sheep.getY() + this.sheep.getBbHeight() + (immediateBite ? 0.85 : 1.5))
+        );
+        if (minY > maxY) {
+            return null;
+        }
+
         int baseX = Mth.floor(this.sheep.getX());
         int baseZ = Mth.floor(this.sheep.getZ());
-        double maxDistSq = radius * radius;
+        int minChunkX = SectionPos.blockToSectionCoord(baseX - r);
+        int maxChunkX = SectionPos.blockToSectionCoord(baseX + r);
+        int minChunkZ = SectionPos.blockToSectionCoord(baseZ - r);
+        int maxChunkZ = SectionPos.blockToSectionCoord(baseZ + r);
+        int minSecY = SectionPos.blockToSectionCoord(minY);
+        int maxSecY = SectionPos.blockToSectionCoord(maxY);
 
-        BlockPos bestPos = null;
-        int bestPriority = -1;
-        double bestDistSq = Double.MAX_VALUE;
+        int spanChunkX = maxChunkX - minChunkX + 1;
+        int spanChunkZ = maxChunkZ - minChunkZ + 1;
+        int spanSecY = maxSecY - minSecY + 1;
+        LevelChunkSection[] edibleSections = new LevelChunkSection[spanChunkX * spanChunkZ * spanSecY];
+        boolean[] colHasEdible = new boolean[spanChunkX * spanChunkZ];
+        boolean anyEdibleSection = false;
+        int maxPossiblePriority = 1;
 
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dy = maxY; dy >= minY; dy--) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    cursor.set(baseX + dx, dy, baseZ + dz);
-                    double distSq = horizontalDistSq(cursor.getX() + 0.5, cursor.getZ() + 0.5);
-                    if (distSq > maxDistSq) {
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            int cxOff = cx - minChunkX;
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                int czOff = cz - minChunkZ;
+                int colIdx = cxOff * spanChunkZ + czOff;
+                LevelChunkSection[] sections = chunk.getSections();
+                for (int sy = minSecY; sy <= maxSecY; sy++) {
+                    int secIdx = chunk.getSectionIndexFromSectionY(sy);
+                    if (secIdx < 0 || secIdx >= sections.length) {
                         continue;
                     }
-                    if (!level.isLoaded(cursor)) {
+                    LevelChunkSection section = sections[secIdx];
+                    if (section == null || section.hasOnlyAir()
+                            || !section.maybeHas(FatSheepFoodHelper::isEdibleBlock)) {
                         continue;
                     }
-                    BlockState blockState = level.getBlockState(cursor);
-                    FatSheepFoodHelper.BlockFoodKind kind = FatSheepFoodHelper.classifyBlock(blockState);
-                    if (kind == FatSheepFoodHelper.BlockFoodKind.NONE) {
-                        continue;
-                    }
-                    int prio = kind.getPriority();
-                    if (blockState.is(Blocks.FARMLAND)) {
-                        prio = 2;
-                    }
-                    if (prio > bestPriority || (prio == bestPriority && distSq < bestDistSq)) {
-                        bestPriority = prio;
-                        bestDistSq = distSq;
-                        bestPos = cursor.immutable();
+                    edibleSections[(colIdx * spanSecY) + (sy - minSecY)] = section;
+                    colHasEdible[colIdx] = true;
+                    anyEdibleSection = true;
+                    if (maxPossiblePriority < 4
+                            && section.maybeHas(s -> FatSheepFoodHelper.isBlockPriorityAtLeast(s, 4))) {
+                        maxPossiblePriority = 4;
+                    } else if (maxPossiblePriority < 3
+                            && section.maybeHas(s -> FatSheepFoodHelper.isBlockPriorityAtLeast(s, 3))) {
+                        maxPossiblePriority = 3;
+                    } else if (maxPossiblePriority < 2
+                            && section.maybeHas(s -> FatSheepFoodHelper.isBlockPriorityAtLeast(s, 2))) {
+                        maxPossiblePriority = 2;
                     }
                 }
             }
         }
-        return bestPos;
+        if (!anyEdibleSection) {
+            return null;
+        }
+
+        double maxDistSq = radius * radius;
+        boolean hasBest = false;
+        int bestX = 0;
+        int bestY = 0;
+        int bestZ = 0;
+        int bestPriority = -1;
+        double bestDistSq = Double.MAX_VALUE;
+
+        for (int ring = 0; ring <= r; ring++) {
+            if (hasBest && bestPriority >= maxPossiblePriority) {
+                double minRingDist = Math.max(0.0, ring - 0.5);
+                if (minRingDist * minRingDist > bestDistSq) {
+                    break;
+                }
+            }
+            for (int dx = -ring; dx <= ring; dx++) {
+                boolean onEdgeX = Math.abs(dx) == ring;
+                int wx = baseX + dx;
+                int cxOff = SectionPos.blockToSectionCoord(wx) - minChunkX;
+                int localX = wx & 15;
+                int dzStep = onEdgeX || ring == 0 ? 1 : (ring * 2);
+                for (int dz = -ring; dz <= ring; dz += dzStep) {
+                    int wz = baseZ + dz;
+                    double distSq = horizontalDistSq(wx + 0.5, wz + 0.5);
+                    if (distSq > maxDistSq) {
+                        continue;
+                    }
+                    if (bestPriority >= maxPossiblePriority && distSq >= bestDistSq) {
+                        continue;
+                    }
+                    int czOff = SectionPos.blockToSectionCoord(wz) - minChunkZ;
+                    int colIdx = cxOff * spanChunkZ + czOff;
+                    if (!colHasEdible[colIdx]) {
+                        continue;
+                    }
+                    int colBase = colIdx * spanSecY;
+                    int localZ = wz & 15;
+                    for (int dy = maxY; dy >= minY; dy--) {
+                        int syOff = SectionPos.blockToSectionCoord(dy) - minSecY;
+                        LevelChunkSection section = edibleSections[colBase + syOff];
+                        if (section == null) {
+                            continue;
+                        }
+                        BlockState blockState = section.getBlockState(localX, dy & 15, localZ);
+                        FatSheepFoodHelper.BlockFoodKind kind = FatSheepFoodHelper.classifyBlock(blockState);
+                        if (kind == FatSheepFoodHelper.BlockFoodKind.NONE) {
+                            continue;
+                        }
+                        int prio = FatSheepFoodHelper.getEffectiveBlockPriority(blockState, kind);
+                        if (prio > bestPriority || (prio == bestPriority && distSq < bestDistSq)) {
+                            bestPriority = prio;
+                            bestDistSq = distSq;
+                            bestX = wx;
+                            bestY = dy;
+                            bestZ = wz;
+                            hasBest = true;
+                        }
+                    }
+                }
+            }
+        }
+        return hasBest ? new BlockPos(bestX, bestY, bestZ) : null;
     }
 }

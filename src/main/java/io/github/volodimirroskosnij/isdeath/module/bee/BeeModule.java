@@ -3,6 +3,7 @@ package io.github.volodimirroskosnij.isdeath.module.bee;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.ai.util.HoverRandomPos;
 import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -57,19 +59,30 @@ public abstract class BeeModule implements MobModule {
      * Returns {@code true} if the block position contains any fluid (water/lava) or powder snow.
      */
     public static boolean isFluidHazardAt(Level level, BlockPos pos) {
-        return !level.getFluidState(pos).isEmpty() || level.getBlockState(pos).is(Blocks.POWDER_SNOW);
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return false;
+        }
+        return !state.getFluidState().isEmpty() || state.is(Blocks.POWDER_SNOW);
     }
 
     /**
      * Returns {@code true} if the given world coordinates are inside or directly skimming a fluid hazard.
      */
     public static boolean isPositionNearFluid(Level level, double x, double y, double z) {
-        BlockPos atPos = BlockPos.containing(x, y, z);
-        if (isFluidHazardAt(level, atPos)) {
+        int bx = Mth.floor(x);
+        int by = Mth.floor(y);
+        int bz = Mth.floor(z);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(bx, by, bz);
+        if (isFluidHazardAt(level, cursor)) {
             return true;
         }
-        BlockPos belowPos = BlockPos.containing(x, y - 0.65, z);
-        return isFluidHazardAt(level, belowPos);
+        int belowY = Mth.floor(y - 0.65);
+        if (belowY == by) {
+            return false;
+        }
+        cursor.setY(belowY);
+        return isFluidHazardAt(level, cursor);
     }
 
     /**

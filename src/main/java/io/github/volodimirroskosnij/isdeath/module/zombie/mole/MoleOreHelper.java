@@ -71,7 +71,37 @@ public final class MoleOreHelper {
     }
 
     public static boolean isOreBlock(BlockState state) {
-        return OreRegistryHolder.VANILLA_ORES.contains(state.getBlock())
+        if (state == null || state.isAir()) {
+            return false;
+        }
+        Block block = state.getBlock();
+        // Fast-reject the most common underground blocks before touching HashSet or tag lookups
+        if (block == Blocks.STONE
+                || block == Blocks.DEEPSLATE
+                || block == Blocks.DIRT
+                || block == Blocks.GRAVEL
+                || block == Blocks.GRANITE
+                || block == Blocks.DIORITE
+                || block == Blocks.ANDESITE
+                || block == Blocks.TUFF
+                || block == Blocks.WATER
+                || block == Blocks.LAVA
+                || block == Blocks.BEDROCK
+                || block == Blocks.GRASS_BLOCK
+                || block == Blocks.COBBLESTONE
+                || block == Blocks.SAND
+                || block == Blocks.SANDSTONE
+                || block == Blocks.CLAY
+                || block == Blocks.CALCITE
+                || block == Blocks.DRIPSTONE_BLOCK
+                || block == Blocks.NETHERRACK
+                || block == Blocks.BLACKSTONE
+                || block == Blocks.BASALT
+                || block == Blocks.SNOW
+                || block == Blocks.GRASS) {
+            return false;
+        }
+        return OreRegistryHolder.VANILLA_ORES.contains(block)
                 || state.is(OreRegistryHolder.CONVENTIONAL_ORES);
     }
 

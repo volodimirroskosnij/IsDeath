@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikCargoChestLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikSaddleLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeCamelGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeCamelGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.SacredCowGeoAnimatable;
@@ -87,6 +91,10 @@ class CrossMobClientRenderContractTest {
                         <= SektantCowRendererSupport.MAX_HEAD_YAW_DEG);
                 assertTrue(Math.abs(SektantCowRendererSupport.clampHeadPitch(angle))
                         <= SektantCowRendererSupport.MAX_HEAD_PITCH_DEG);
+                assertTrue(Math.abs(FreakCatRendererSupport.clampHeadYaw(angle))
+                        <= FreakCatRendererSupport.MAX_HEAD_YAW_DEG);
+                assertTrue(Math.abs(FreakCatRendererSupport.clampHeadPitch(angle))
+                        <= FreakCatRendererSupport.MAX_HEAD_PITCH_DEG);
             }));
         }
         return tests.stream();
@@ -101,6 +109,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(2.0f, SurpriseLlamaRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, FatSheepRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, SektantCowRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
+        assertEquals(2.0f, FreakCatRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
 
         // +355 deg == -5 deg
         assertEquals(-5.0f, MoleRendererSupport.clampHeadYaw(355.0f), 1e-4f);
@@ -109,6 +118,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(-5.0f, SurpriseLlamaRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, FatSheepRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, SektantCowRendererSupport.clampHeadYaw(355.0f), 1e-4f);
+        assertEquals(-5.0f, FreakCatRendererSupport.clampHeadYaw(355.0f), 1e-4f);
 
         // +/-360 deg == 0 deg
         assertEquals(0.0f, MoleRendererSupport.clampHeadYaw(360.0f), 1e-4f);
@@ -117,6 +127,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(0.0f, SurpriseLlamaRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
         assertEquals(0.0f, FatSheepRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, SektantCowRendererSupport.clampHeadPitch(360.0f), 1e-4f);
+        assertEquals(0.0f, FreakCatRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
     }
 
     @Test
@@ -137,6 +148,8 @@ class CrossMobClientRenderContractTest {
         SacredCowGeoModel sacredCowModel = new SacredCowGeoModel();
         CowGuardianGeoAnimatable guardianCowAnim = new CowGuardianGeoAnimatable();
         CowGuardianGeoModel guardianCowModel = new CowGuardianGeoModel();
+        FreakCatGeoAnimatable freakCatAnim = new FreakCatGeoAnimatable();
+        FreakCatGeoModel freakCatModel = new FreakCatGeoModel();
 
         List<ResourceLocation> expected = new java.util.ArrayList<>(List.of(
                 moleModel.getModelResource(moleAnim),
@@ -171,8 +184,12 @@ class CrossMobClientRenderContractTest {
                 guardianCowModel.getModelResource(guardianCowAnim),
                 guardianCowModel.getAnimationResource(guardianCowAnim),
                 new ResourceLocation("isdeath", "textures/mob_effect/totem_blessing.png"),
-                PufikSaddleLayer.SADDLE_TEXTURE
+                freakCatModel.getModelResource(freakCatAnim),
+                freakCatModel.getAnimationResource(freakCatAnim),
+                PufikSaddleLayer.SADDLE_TEXTURE,
+                PufikCargoChestLayer.CHEST_TEXTURE
         ));
+        assertEquals("minecraft", freakCatModel.getTextureResource(freakCatAnim).getNamespace());
         for (int v = 0; v < 10; v++) {
             expected.add(SektantCowRendererSupport.getGuardianTexture(v));
         }

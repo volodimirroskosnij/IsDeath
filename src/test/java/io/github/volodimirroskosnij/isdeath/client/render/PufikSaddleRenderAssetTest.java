@@ -9,6 +9,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikCargoChestLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikSaddleLayer;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -30,6 +31,8 @@ class PufikSaddleRenderAssetTest {
 
     private static final Path SADDLE_TEXTURE_PATH =
             Path.of("src/client/resources/assets/isdeath/textures/entity/bee/pufik_saddle.png");
+    private static final Path CARGO_CHEST_TEXTURE_PATH =
+            Path.of("src/client/resources/assets/isdeath/textures/entity/bee/pufik_cargo_chest.png");
     private static final Path CLIENT_MIXINS_PATH =
             Path.of("src/client/resources/isdeath.client.mixins.json");
     private static final Path EN_LANG_PATH =
@@ -80,6 +83,43 @@ class PufikSaddleRenderAssetTest {
     }
 
     @Test
+    void cargoChestLayerBakesHingedBaseLidLatchAndTextureCoversAllUvRegions() throws IOException {
+        ModelPart root = PufikCargoChestLayer.createCargoLayer().bakeRoot();
+        assertNotNull(root);
+        List<String> flanks = List.of("left_single", "left_double", "right_single", "right_double");
+        for (String name : flanks) {
+            assertTrue(root.hasChild(name), "Missing cargo chest ModelPart child: " + name);
+            ModelPart flank = root.getChild(name);
+            assertNotNull(flank);
+            assertTrue(flank.hasChild("base"), "Missing base child on " + name);
+            assertTrue(flank.hasChild("lid"), "Missing hinged lid child on " + name);
+            assertFalse(flank.getChild("base").isEmpty(), "Base part must have geometry: " + name);
+            ModelPart lid = flank.getChild("lid");
+            assertFalse(lid.isEmpty(), "Lid part must have geometry: " + name);
+            assertTrue(lid.hasChild("latch"), "Missing latch child welded to lid on " + name);
+            assertFalse(lid.getChild("latch").isEmpty(), "Latch part must have geometry: " + name);
+
+            // Verify lid pivot sits cleanly on the inner flank hinge (±3.55)
+            float expectedX = name.startsWith("left_") ? 3.55f : -3.55f;
+            assertEquals(expectedX, lid.x, 1e-4f, "Lid hinge X mismatch on " + name);
+        }
+
+        assertTrue(Files.exists(CARGO_CHEST_TEXTURE_PATH), "Missing cargo chest texture: " + CARGO_CHEST_TEXTURE_PATH);
+        BufferedImage img = ImageIO.read(CARGO_CHEST_TEXTURE_PATH.toFile());
+        assertNotNull(img, "Failed to decode cargo chest PNG");
+        assertEquals(64, img.getWidth(), "Cargo chest texture width must match LayerDefinition (64)");
+        assertEquals(32, img.getHeight(), "Cargo chest texture height must match LayerDefinition (32)");
+
+        assertRegionOpaque(img, "single_base", 0, 0, 10, 5);
+        assertRegionOpaque(img, "single_lid", 0, 6, 10, 4);
+        assertRegionOpaque(img, "double_base", 0, 12, 16, 8);
+        assertRegionOpaque(img, "double_lid", 0, 21, 16, 7);
+        assertRegionOpaque(img, "single_latch", 20, 0, 4, 2);
+        assertRegionOpaque(img, "double_latch", 20, 4, 6, 3);
+        assertRegionOpaque(img, "leather_strap", 28, 0, 6, 2);
+    }
+
+    @Test
     void clientMixinConfigRegistersBeeModelAccessorAndBeeRendererMixin() throws IOException {
         JsonObject root = JsonParser.parseString(Files.readString(CLIENT_MIXINS_PATH)).getAsJsonObject();
         JsonArray client = root.getAsJsonArray("client");
@@ -102,6 +142,16 @@ class PufikSaddleRenderAssetTest {
         for (String key : requiredKeys) {
             assertTrue(en.has(key) && !en.get(key).getAsString().isBlank(), "Missing en_us key: " + key);
             assertTrue(uk.has(key) && !uk.get(key).getAsString().isBlank(), "Missing uk_ua key: " + key);
+        }
+        // Custom overflowing chest titles must stay removed (uses clean vanilla container.chest / container.chestDouble)
+        for (String removed : List.of(
+                "container.isdeath.pufik_chest_left",
+                "container.isdeath.pufik_large_chest_left",
+                "container.isdeath.pufik_chest_right",
+                "container.isdeath.pufik_large_chest_right"
+        )) {
+            assertFalse(en.has(removed), "Removed custom chest key should not exist in en_us: " + removed);
+            assertFalse(uk.has(removed), "Removed custom chest key should not exist in uk_ua: " + removed);
         }
     }
 

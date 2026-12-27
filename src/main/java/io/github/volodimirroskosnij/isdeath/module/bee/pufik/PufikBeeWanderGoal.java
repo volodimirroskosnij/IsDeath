@@ -43,7 +43,7 @@ public final class PufikBeeWanderGoal extends Goal {
         if (pos != null) {
             this.bee.getNavigation().moveTo(
                     this.bee.getNavigation().createPath(BlockPos.containing(pos), 1),
-                    0.55
+                    0.55 * PufikBeeModule.getChestSpeedMultiplier(this.bee)
             );
         }
     }

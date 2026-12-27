@@ -305,6 +305,15 @@ public interface MobModule {
     }
 
     /**
+     * Handles location-aware player right-click interaction ({@code Entity#interactAt}) with the exact
+     * entity-relative hit offset; return {@code null} to fall through to vanilla / {@link #onPlayerInteract}.
+     */
+    @Nullable
+    default InteractionResult onPlayerInteractAt(Mob mob, Player player, Vec3 hitPos, InteractionHand hand) {
+        return null;
+    }
+
+    /**
      * Returns a custom controlling passenger (e.g. for rideable non-horse flying mounts), or {@code null} for vanilla.
      */
     @Nullable

@@ -4,12 +4,16 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -128,15 +132,34 @@ public abstract class EntityMixin {
         }
     }
 
+    @Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
+    private void isdeath$handleModuleInteractAt(
+            Player player,
+            Vec3 hitPos,
+            InteractionHand hand,
+            CallbackInfoReturnable<InteractionResult> cir
+    ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                InteractionResult result = module.onPlayerInteractAt(mob, player, hitPos, hand);
+                if (result != null) {
+                    if (result.consumesAction()) {
+                        mob.gameEvent(GameEvent.ENTITY_INTERACT, player);
+                    }
+                    cir.setReturnValue(result);
+                }
+            }
+        }
+    }
+
     @Inject(
             method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V",
             at = @At("TAIL")
     )
     private void isdeath$refreshDimensionsOnModuleSync(EntityDataAccessor<?> key, CallbackInfo ci) {
-        if ((Object) this instanceof Mob mob
-                && mob instanceof IsDeathMobData data
-                && data.isdeath$isDimensionSyncDataKey(key)) {
-            mob.refreshDimensions();
+        if ((Object) this instanceof Mob mob && mob instanceof IsDeathMobData data) {
+            data.isdeath$onSyncedDataUpdated(mob, key);
         }
     }
 }

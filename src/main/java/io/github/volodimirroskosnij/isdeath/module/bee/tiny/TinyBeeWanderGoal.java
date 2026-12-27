@@ -90,7 +90,7 @@ public final class TinyBeeWanderGoal extends Goal {
             return;
         }
         CompoundTag state = data.isdeath$getModuleState();
-        BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(state);
+        BlockPos hivePos = TinySwarmHiveManager.getBoundHivePos(this.bee, state);
 
         if (hivePos != null && TinySwarmHiveManager.isIntactHive(level, hivePos)) {
             moveAroundHive(level, hivePos);
@@ -122,7 +122,7 @@ public final class TinyBeeWanderGoal extends Goal {
     }
 
     private void moveWithHomelessPack(ServerLevel level, CompoundTag state) {
-        UUID swarmId = TinySwarmHiveManager.ensureSwarmId(state, this.bee.getRandom());
+        UUID swarmId = TinySwarmHiveManager.ensureSwarmId(this.bee, state);
         Vec3 packCenter = TinySwarmHiveManager.computeHomelessPackCenter(level, this.bee, state);
         Vec3 drift = TinySwarmHiveManager.computePackDriftDirection(swarmId, level.getGameTime());
 

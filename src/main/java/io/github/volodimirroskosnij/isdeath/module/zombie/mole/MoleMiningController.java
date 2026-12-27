@@ -317,27 +317,33 @@ public final class MoleMiningController {
         double wallSeekMaxStartDistSqr = combatTarget == null
                 ? 4.0
                 : MoleNavigationHelper.WALL_SEEK_START_MAX_DIST_SQR;
-        boolean chasmBlocked = combatTarget != null && MoleTunnelPlanner.isOpenChasmAhead(level, mobPos, primary);
-        int directWallDist = (combatTarget != null && horizDistSqr > 4.0)
-                ? MolePathingController.getCachedDirectWallDistance(level, mob, runtime, mobPos, primary, wallSeekRange)
-                : -1;
-        boolean directWallOnPath = directWallDist > 0 && directWallDist <= Math.ceil(Math.sqrt(horizDistSqr));
-        if (targetBlock == null && !hasJumplessPath && !readyCarvedClimbAhead && !directWallOnPath
+        if (targetBlock == null && !hasJumplessPath && !readyCarvedClimbAhead
                 && runtime.wallSeekDir == null
                 && !targetOnIsolatedPillar
-                && deltaY >= CARVED_ASCENT_MIN_DELTA_Y
-                && (horizDistSqr <= wallSeekMaxStartDistSqr || chasmBlocked)) {
-            Direction nearbyWall = MolePathingController.getCachedNearbyUpwardCarveWall(
-                    level, mob, runtime, mobPos, destVec, wallSeekRange);
-            if (nearbyWall != null) {
-                runtime.wallSeekDir = nearbyWall;
-                runtime.wallSeekUntilTick = mob.tickCount + 80L;
-                runtime.lockedTunnelDir = nearbyWall;
-                primary = nearbyWall;
-                upwardCarve = MoleTunnelPlanner.shouldUseUpwardRockCarve(level, mob, mobPos, primary, deltaY);
-                targetBlock = MoleTunnelPlanner.findTargetBlockForPursuit(
-                        level, mob, runtime, mobPos, primary, dx, dz, deltaY, horizDistSqr,
-                        upwardCarve, false, destVec);
+                && deltaY >= CARVED_ASCENT_MIN_DELTA_Y) {
+            boolean chasmBlocked = combatTarget != null && MoleTunnelPlanner.isOpenChasmAhead(level, mobPos, primary);
+            if (horizDistSqr <= wallSeekMaxStartDistSqr || chasmBlocked) {
+                int directWallDist = (combatTarget != null && horizDistSqr > 4.0)
+                        ? MolePathingController.getCachedDirectWallDistance(
+                                level, mob, runtime, mobPos, primary, wallSeekRange)
+                        : -1;
+                boolean directWallOnPath = directWallDist > 0
+                        && directWallDist <= Math.ceil(Math.sqrt(horizDistSqr));
+                if (!directWallOnPath) {
+                    Direction nearbyWall = MolePathingController.getCachedNearbyUpwardCarveWall(
+                            level, mob, runtime, mobPos, destVec, wallSeekRange);
+                    if (nearbyWall != null) {
+                        runtime.wallSeekDir = nearbyWall;
+                        runtime.wallSeekUntilTick = mob.tickCount + 80L;
+                        runtime.lockedTunnelDir = nearbyWall;
+                        primary = nearbyWall;
+                        upwardCarve = MoleTunnelPlanner.shouldUseUpwardRockCarve(
+                                level, mob, mobPos, primary, deltaY);
+                        targetBlock = MoleTunnelPlanner.findTargetBlockForPursuit(
+                                level, mob, runtime, mobPos, primary, dx, dz, deltaY, horizDistSqr,
+                                upwardCarve, false, destVec);
+                    }
+                }
             }
         }
 

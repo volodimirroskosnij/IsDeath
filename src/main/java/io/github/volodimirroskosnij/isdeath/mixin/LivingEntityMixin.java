@@ -6,6 +6,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
@@ -112,6 +113,11 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
 
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     private void isdeath$interceptHurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (!self.level().isClientSide && FreakCatVictimTracker.isVictimProtectedInCutscene(self)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if ((Object) this instanceof Mob mob && !mob.level().isClientSide) {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null) {

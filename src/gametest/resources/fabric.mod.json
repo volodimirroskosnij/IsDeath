@@ -17,6 +17,7 @@
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeEdgeSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeStressGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.cat.CatModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowStressGameTest",

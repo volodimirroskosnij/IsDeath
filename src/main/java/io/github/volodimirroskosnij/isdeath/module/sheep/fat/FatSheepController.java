@@ -36,8 +36,35 @@ public final class FatSheepController {
     public static final String NBT_EAT_ANIM_TICKS = "eat_anim_ticks";
 
     private static final int EAT_ANIMATION_DURATION_TICKS = 10;
+    private static final double FEEDBACK_PLAYER_RANGE = 32.0;
+
+    private static final class RuntimeState {
+        int eatAnimTicks;
+        boolean animLoaded;
+    }
 
     private FatSheepController() {
+    }
+
+    private static RuntimeState getOrCreateRuntime(Sheep sheep, CompoundTag state) {
+        if (sheep instanceof IsDeathMobData data) {
+            if (data.isdeath$getRuntimeData() instanceof RuntimeState existing) {
+                if (!existing.animLoaded) {
+                    existing.eatAnimTicks = Math.max(0, state.getInt(NBT_EAT_ANIM_TICKS));
+                    existing.animLoaded = true;
+                }
+                return existing;
+            }
+            RuntimeState created = new RuntimeState();
+            created.eatAnimTicks = Math.max(0, state.getInt(NBT_EAT_ANIM_TICKS));
+            created.animLoaded = true;
+            data.isdeath$setRuntimeData(created);
+            return created;
+        }
+        RuntimeState fallback = new RuntimeState();
+        fallback.eatAnimTicks = Math.max(0, state.getInt(NBT_EAT_ANIM_TICKS));
+        fallback.animLoaded = true;
+        return fallback;
     }
 
     public static boolean isMobFatSheep(@Nullable Sheep sheep) {
@@ -143,7 +170,8 @@ public final class FatSheepController {
         double safeGain = Math.max(0.0, healthGain);
 
         state.putInt(NBT_STARVATION_TICKS, 0);
-        state.putInt(NBT_EAT_ANIM_TICKS, EAT_ANIMATION_DURATION_TICKS);
+        RuntimeState rt = getOrCreateRuntime(sheep, state);
+        rt.eatAnimTicks = EAT_ANIMATION_DURATION_TICKS;
 
         if (sheep.isSheared()) {
             sheep.setSheared(false);
@@ -166,7 +194,10 @@ public final class FatSheepController {
             sheep.heal((float) safeGain);
         }
 
-        if (sheep.level() instanceof ServerLevel level) {
+        if (sheep.level() instanceof ServerLevel level
+                && (level.players().isEmpty()
+                        || level.hasNearbyAlivePlayer(
+                                sheep.getX(), sheep.getY(), sheep.getZ(), FEEDBACK_PLAYER_RANGE))) {
             Vec3 fxPos = foodPos != null ? foodPos : sheep.getEyePosition();
             level.playSound(
                     null,
@@ -302,17 +333,16 @@ public final class FatSheepController {
             return;
         }
 
-        int eatAnim = state.getInt(NBT_EAT_ANIM_TICKS);
-        if (eatAnim > 0) {
-            state.putInt(NBT_EAT_ANIM_TICKS, eatAnim - 1);
+        RuntimeState rt = getOrCreateRuntime(sheep, state);
+        if (rt.eatAnimTicks > 0) {
+            rt.eatAnimTicks--;
         }
 
-        int eatCount = getEatCount(state);
-        if (sheep instanceof IsDeathMobData data && data.isdeath$getModuleInt() != eatCount) {
-            applyStatsAndSync(sheep, state, false);
-        }
+        int eatCount = sheep instanceof IsDeathMobData data ? data.isdeath$getModuleInt() : getEatCount(state);
+        boolean immobile = FatSheepGrowthMath.isImmobile(eatCount);
+        int starvationTicks = 0;
 
-        if (FatSheepGrowthMath.isImmobile(eatCount)) {
+        if (immobile) {
             // Completely immobile at 5x5 max size: halt navigation and zero horizontal velocity
             sheep.getNavigation().stop();
             Vec3 vel = sheep.getDeltaMovement();
@@ -320,7 +350,7 @@ public final class FatSheepController {
                 sheep.setDeltaMovement(0.0, Math.min(vel.y, 0.0), 0.0);
             }
 
-            int starvationTicks = getStarvationTicks(state) + 1;
+            starvationTicks = getStarvationTicks(state) + 1;
             state.putInt(NBT_STARVATION_TICKS, starvationTicks);
 
             if (starvationTicks >= FatSheepGrowthMath.STARVATION_GRACE_TICKS) {
@@ -328,7 +358,10 @@ public final class FatSheepController {
                 if (overtime % FatSheepGrowthMath.STARVATION_DAMAGE_INTERVAL_TICKS == 0) {
                     float dmg = FatSheepGrowthMath.computeStarvationDamage(sheep.getMaxHealth());
                     sheep.hurt(sheep.damageSources().starve(), dmg);
-                    if (sheep.level() instanceof ServerLevel level) {
+                    if (sheep.level() instanceof ServerLevel level
+                            && (level.players().isEmpty()
+                                    || level.hasNearbyAlivePlayer(
+                                            sheep.getX(), sheep.getY(), sheep.getZ(), FEEDBACK_PLAYER_RANGE))) {
                         level.sendParticles(
                                 ParticleTypes.SMOKE,
                                 sheep.getX(),
@@ -343,25 +376,31 @@ public final class FatSheepController {
                     }
                 }
             }
-        } else if (getStarvationTicks(state) > 0) {
-            state.putInt(NBT_STARVATION_TICKS, 0);
         }
 
-        syncActionFlags(sheep, state);
+        syncActionFlagsFast(sheep, rt.eatAnimTicks > 0, immobile,
+                immobile && starvationTicks >= FatSheepGrowthMath.STARVATION_GRACE_TICKS);
     }
 
     private static void syncActionFlags(Sheep sheep, CompoundTag state) {
+        int eatCount = getEatCount(state);
+        boolean immobile = FatSheepGrowthMath.isImmobile(eatCount);
+        RuntimeState rt = getOrCreateRuntime(sheep, state);
+        syncActionFlagsFast(sheep, rt.eatAnimTicks > 0, immobile,
+                immobile && getStarvationTicks(state) >= FatSheepGrowthMath.STARVATION_GRACE_TICKS);
+    }
+
+    private static void syncActionFlagsFast(Sheep sheep, boolean eating, boolean immobile, boolean starving) {
         if (!(sheep instanceof IsDeathMobData data)) {
             return;
         }
-        int eatCount = getEatCount(state);
         int flags = 0;
-        if (state.getInt(NBT_EAT_ANIM_TICKS) > 0) {
+        if (eating) {
             flags |= FatSheepModule.ACTION_FLAG_EATING;
         }
-        if (FatSheepGrowthMath.isImmobile(eatCount)) {
+        if (immobile) {
             flags |= FatSheepModule.ACTION_FLAG_IMMOBILE;
-            if (getStarvationTicks(state) >= FatSheepGrowthMath.STARVATION_GRACE_TICKS) {
+            if (starving) {
                 flags |= FatSheepModule.ACTION_FLAG_STARVING;
             }
         }

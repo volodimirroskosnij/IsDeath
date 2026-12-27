@@ -15,6 +15,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
@@ -211,7 +212,9 @@ class ModContractAndIntegrityTest {
                 new SheepStubModule(SheepStubModule.STUB_1_ID),
                 new SheepStubModule(SheepStubModule.STUB_2_ID),
                 new CowStubModule(CowStubModule.STUB_1_ID),
-                new CowStubModule(CowStubModule.STUB_2_ID)
+                new CowStubModule(CowStubModule.STUB_2_ID),
+                new CatStubModule(CatStubModule.STUB_1_ID),
+                new CatStubModule(CatStubModule.STUB_2_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -235,6 +238,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new SheepStubModule(SheepStubModule.STUB_1_ID).supportsEntityType(EntityType.COW));
         assertTrue(new CowStubModule(CowStubModule.STUB_1_ID).supportsEntityType(EntityType.COW));
         assertFalse(new CowStubModule(CowStubModule.STUB_1_ID).supportsEntityType(EntityType.MOOSHROOM));
+        assertTrue(new CatStubModule(CatStubModule.STUB_1_ID).supportsEntityType(EntityType.CAT));
+        assertFalse(new CatStubModule(CatStubModule.STUB_1_ID).supportsEntityType(EntityType.OCELOT));
     }
 
     @Test

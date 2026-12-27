@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.volodimirroskosnij.isdeath.IsDeath;
 import io.github.volodimirroskosnij.isdeath.client.mixin.BeeModelAccessor;
+import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
 import net.minecraft.client.model.BeeModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -109,7 +110,10 @@ public final class PufikSaddleLayer extends RenderLayer<Bee, BeeModel<Bee>> {
             float netHeadYaw,
             float headPitch
     ) {
-        if (bee.isInvisible() || !PufikBeeModule.isSaddled(bee)) {
+        if (bee.isInvisible()
+                || !(bee instanceof IsDeathMobData data)
+                || !PufikBeeModule.ID.equals(data.isdeath$getModuleId())
+                || (data.isdeath$getActionFlags() & PufikBeeModule.ACTION_FLAG_SADDLED) == 0) {
             return;
         }
         poseStack.pushPose();
