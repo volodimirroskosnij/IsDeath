@@ -11,6 +11,7 @@
 - **Лама** — minigun, surprise
 - **Вівця** — fat_sheep
 - **Корова** — sektant
+- **Кіт** — freak_cat
 
 ## Залежності
 
@@ -29,4 +30,3 @@
 
 - [Історія змін](CHANGELOG.md)
 - [Архітектура](docs/ARCHITECTURE.md)
-- [Розробка](CONTRIBUTING.md)
