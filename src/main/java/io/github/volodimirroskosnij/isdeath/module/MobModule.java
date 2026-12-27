@@ -182,6 +182,27 @@ public interface MobModule {
     }
 
     /**
+     * Returns {@code true} when this mob can walk directly on top of ANY liquid surface (water, lava, etc.).
+     */
+    default boolean canWalkOnAnyFluid(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Plays a custom ambient sound for this mob; return {@code true} to suppress the vanilla ambient sound.
+     */
+    default boolean playCustomAmbientSound(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Plays a custom hurt sound for this mob; return {@code true} to suppress the vanilla hurt sound.
+     */
+    default boolean playCustomHurtSound(Mob mob, DamageSource source) {
+        return false;
+    }
+
+    /**
      * Controls whether the mob can execute a regular ground jump.
      */
     default boolean canJumpFromGround(Mob mob) {
@@ -224,6 +245,20 @@ public interface MobModule {
     }
 
     default void onCustomDeathLoot(Mob mob, DamageSource source, int lootingLevel, boolean hitByPlayer) {
+    }
+
+    /**
+     * Returns {@code true} when this mob must drop zero items and zero experience on death.
+     */
+    default boolean preventsAllDrops(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} when this animal cannot be fed breeding food or enter love mode.
+     */
+    default boolean preventsBreeding(Mob mob) {
+        return false;
     }
 
     /**

@@ -15,6 +15,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
+import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
@@ -195,6 +196,8 @@ class ModContractAndIntegrityTest {
         assertNull(bare.handleCustomBeeAttack(null, null));
         assertFalse(bare.isImmuneToTinyBeeConversion(null));
         assertFalse(bare.onLlamaSpitHitEntity(null, null, null));
+        assertFalse(bare.preventsAllDrops(null));
+        assertFalse(bare.preventsBreeding(null));
     }
 
     @Test
@@ -206,7 +209,9 @@ class ModContractAndIntegrityTest {
                 new CamelStubModule(CamelStubModule.STUB_2_ID),
                 new LlamaStubModule(LlamaStubModule.STUB_1_ID),
                 new SheepStubModule(SheepStubModule.STUB_1_ID),
-                new SheepStubModule(SheepStubModule.STUB_2_ID)
+                new SheepStubModule(SheepStubModule.STUB_2_ID),
+                new CowStubModule(CowStubModule.STUB_1_ID),
+                new CowStubModule(CowStubModule.STUB_2_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -228,6 +233,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new LlamaStubModule(LlamaStubModule.STUB_1_ID).supportsEntityType(EntityType.TRADER_LLAMA));
         assertTrue(new SheepStubModule(SheepStubModule.STUB_1_ID).supportsEntityType(EntityType.SHEEP));
         assertFalse(new SheepStubModule(SheepStubModule.STUB_1_ID).supportsEntityType(EntityType.COW));
+        assertTrue(new CowStubModule(CowStubModule.STUB_1_ID).supportsEntityType(EntityType.COW));
+        assertFalse(new CowStubModule(CowStubModule.STUB_1_ID).supportsEntityType(EntityType.MOOSHROOM));
     }
 
     @Test

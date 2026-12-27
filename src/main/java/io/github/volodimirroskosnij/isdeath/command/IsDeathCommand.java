@@ -6,6 +6,9 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowController;
+import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowMath;
+import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
 import io.github.volodimirroskosnij.isdeath.random.GridPngExporter;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import java.nio.file.Path;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -80,9 +84,13 @@ public final class IsDeathCommand {
         if (supported.isEmpty()) {
             return Suggestions.empty();
         }
-        List<String> suggestions = new ArrayList<>(supported.size() + 2);
+        List<String> suggestions = new ArrayList<>(supported.size() + 4);
         for (MobModule module : supported) {
             suggestions.add(module.getId());
+        }
+        if (maybeType.get() == EntityType.COW) {
+            suggestions.add(SektantCowModule.ID + " sacred");
+            suggestions.add(SektantCowModule.ID + " guardian");
         }
         suggestions.add(MODULE_NONE);
         suggestions.add(MODULE_RANDOM);
@@ -130,7 +138,10 @@ public final class IsDeathCommand {
                 || SECRET_FAIL_BINARY.equals(normalizedModule);
         boolean isNone = MODULE_NONE.equals(normalizedModule);
         boolean isRandom = MODULE_RANDOM.equals(normalizedModule);
-        MobModule explicitModule = ModuleRegistry.get(normalizedModule);
+        SektantSubSpec sektantSubSpec = parseSektantSubSpec(entityType, normalizedModule);
+        MobModule explicitModule = sektantSubSpec != null
+                ? ModuleRegistry.get(SektantCowModule.ID)
+                : ModuleRegistry.get(normalizedModule);
 
         if (!isSecretFail && !isNone && !isRandom && explicitModule == null) {
             source.sendFailure(Component.translatable("command.isdeath.spawn.error.invalid_selection"));
@@ -186,6 +197,12 @@ public final class IsDeathCommand {
         }
 
         if (explicitModule != null) {
+            if (sektantSubSpec != null && mob instanceof Cow cow) {
+                int variant = sektantSubSpec.variant() >= 0
+                        ? sektantSubSpec.variant()
+                        : cow.getRandom().nextInt(SektantCowMath.GUARDIAN_VARIANT_COUNT);
+                SektantCowController.preConfigureExplicitRole(cow, sektantSubSpec.sacred(), variant);
+            }
             MobModuleSpawnService.spawnWithExplicitModule(mob, level, explicitModule);
             return 1;
         }
@@ -213,5 +230,33 @@ public final class IsDeathCommand {
             return eyePos.add(lookVec.scale(safeDistance));
         }
         return eyePos.add(lookVec.scale(AIR_FALLBACK_DISTANCE));
+    }
+
+    private record SektantSubSpec(boolean sacred, int variant) {
+    }
+
+    @Nullable
+    private static SektantSubSpec parseSektantSubSpec(EntityType<?> entityType, String normalizedModule) {
+        if (entityType != EntityType.COW || !normalizedModule.startsWith(SektantCowModule.ID + " ")) {
+            return null;
+        }
+        String[] parts = normalizedModule.split("\\s+");
+        if (parts.length == 2 && "sacred".equals(parts[1])) {
+            return new SektantSubSpec(true, 0);
+        }
+        if (parts.length == 2 && "guardian".equals(parts[1])) {
+            return new SektantSubSpec(false, -1);
+        }
+        if (parts.length == 3 && "guardian".equals(parts[1])) {
+            try {
+                int parsed = Integer.parseInt(parts[2]);
+                if (parsed >= 0 && parsed < SektantCowMath.GUARDIAN_VARIANT_COUNT) {
+                    return new SektantSubSpec(false, parsed);
+                }
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 }

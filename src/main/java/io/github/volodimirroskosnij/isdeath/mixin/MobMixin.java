@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -59,6 +60,9 @@ public abstract class MobMixin implements IsDeathMobData {
     @Shadow
     @Final
     protected GoalSelector targetSelector;
+
+    @Shadow
+    protected PathNavigation navigation;
 
     @Unique
     private boolean isdeath$rolled;
@@ -259,6 +263,15 @@ public abstract class MobMixin implements IsDeathMobData {
         }
     }
 
+    @Inject(method = "playAmbientSound", at = @At("HEAD"), cancellable = true)
+    private void isdeath$playCustomAmbientSound(CallbackInfo ci) {
+        Mob self = (Mob) (Object) this;
+        MobModule module = ModuleRegistry.getActiveModule(self);
+        if (module != null && module.playCustomAmbientSound(self)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "dropCustomDeathLoot", at = @At("TAIL"))
     private void isdeath$dropModuleDeathLoot(
             DamageSource source,
@@ -380,6 +393,11 @@ public abstract class MobMixin implements IsDeathMobData {
     @Override
     public GoalSelector isdeath$getTargetSelector() {
         return this.targetSelector;
+    }
+
+    @Override
+    public void isdeath$setNavigation(PathNavigation newNavigation) {
+        this.navigation = newNavigation;
     }
 
     @Override

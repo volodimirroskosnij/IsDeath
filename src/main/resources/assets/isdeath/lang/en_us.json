@@ -13,6 +13,10 @@
   "module.isdeath.fat_sheep": "Zhirych",
   "module.isdeath.sheep.stub.1": "Stub 1",
   "module.isdeath.sheep.stub.2": "Stub 2",
+  "module.isdeath.sektant": "Sektant",
+  "module.isdeath.cow.stub.1": "Stub 1",
+  "module.isdeath.cow.stub.2": "Stub 2",
+  "effect.isdeath.totem_blessing": "Totem",
   "command.isdeath.spawn.error.invalid_selection": "Select a supported mob or module.",
   "command.isdeath.spawn.error.player_required": "This command must be executed by a player."
 }

@@ -4,6 +4,8 @@ import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
+import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
+import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.minigun.MinigunLlamaModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
@@ -52,6 +54,9 @@ public final class ModuleRegistry {
         registerIfAbsent(new FatSheepModule());
         registerIfAbsent(new SheepStubModule(SheepStubModule.STUB_1_ID));
         registerIfAbsent(new SheepStubModule(SheepStubModule.STUB_2_ID));
+        registerIfAbsent(new SektantCowModule());
+        registerIfAbsent(new CowStubModule(CowStubModule.STUB_1_ID));
+        registerIfAbsent(new CowStubModule(CowStubModule.STUB_2_ID));
     }
 
     public static void register(MobModule module) {

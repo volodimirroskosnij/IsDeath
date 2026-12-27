@@ -1,5 +1,6 @@
 package io.github.volodimirroskosnij.isdeath.spawn;
 
+import io.github.volodimirroskosnij.isdeath.module.IsDeathLivingData;
 import io.github.volodimirroskosnij.isdeath.random.NoneChanceService;
 import java.time.ZoneId;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -28,6 +29,11 @@ public final class PlayerEventsHandler {
             }
         });
 
-        ServerPlayerEvents.COPY_FROM.register(NoneChanceService::onPlayerCopy);
+        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
+            NoneChanceService.onPlayerCopy(oldPlayer, newPlayer, alive);
+            if (oldPlayer instanceof IsDeathLivingData oldData && newPlayer instanceof IsDeathLivingData newData) {
+                newData.isdeath$setTotemBanned(oldData.isdeath$isTotemBanned());
+            }
+        });
     }
 }

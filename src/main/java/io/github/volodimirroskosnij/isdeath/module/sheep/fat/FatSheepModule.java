@@ -48,13 +48,6 @@ public final class FatSheepModule extends SheepModule {
         return entity instanceof Sheep sheep && FatSheepController.isMobFatSheep(sheep);
     }
 
-    public static boolean isEating(@Nullable Entity entity) {
-        return entity instanceof Sheep sheep
-                && isFatSheep(sheep)
-                && sheep instanceof IsDeathMobData data
-                && (data.isdeath$getActionFlags() & ACTION_FLAG_EATING) != 0;
-    }
-
     public static boolean isImmobile(@Nullable Entity entity) {
         return entity instanceof Sheep sheep
                 && isFatSheep(sheep)

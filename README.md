@@ -10,6 +10,7 @@
 - **Бджола** — tiny, pufik
 - **Лама** — minigun, surprise
 - **Вівця** — fat_sheep
+- **Корова** — sektant
 
 ## Залежності
 

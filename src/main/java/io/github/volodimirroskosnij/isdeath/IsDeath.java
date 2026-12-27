@@ -1,6 +1,7 @@
 package io.github.volodimirroskosnij.isdeath;
 
 import io.github.volodimirroskosnij.isdeath.command.IsDeathCommand;
+import io.github.volodimirroskosnij.isdeath.effect.IsDeathEffects;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.spawn.PlayerEventsHandler;
 import net.fabricmc.api.ModInitializer;
@@ -20,6 +21,7 @@ public final class IsDeath implements ModInitializer {
     @Override
     public void onInitialize() {
         GeckoLib.initialize();
+        IsDeathEffects.register();
         ModuleRegistry.registerDefaultModules();
         PlayerEventsHandler.register();
         CommandRegistrationCallback.EVENT.register(IsDeathCommand::register);

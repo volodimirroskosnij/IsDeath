@@ -42,7 +42,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.animal.horse.TraderLlama;
@@ -272,20 +272,20 @@ public final class CorePlatformAndCrossMobGameTest {
         List<BlockPos> placed = new ArrayList<>();
         IsDeathTestHelper.buildSealedArena(level, placed, base, -4, 8, -1, 6, -4, 4, Blocks.STONE.defaultBlockState());
 
-        Cow cow = EntityType.COW.create(level);
+        Pig pig = EntityType.PIG.create(level);
         Skeleton skeleton = EntityType.SKELETON.create(level);
         Husk husk = EntityType.HUSK.create(level);
         TraderLlama traderLlama = EntityType.TRADER_LLAMA.create(level);
         Zombie babyZombie = EntityType.ZOMBIE.create(level);
         Zombie preRolledNone = EntityType.ZOMBIE.create(level);
         Llama preRolledRestore = EntityType.LLAMA.create(level);
-        if (cow == null || skeleton == null || husk == null || traderLlama == null
+        if (pig == null || skeleton == null || husk == null || traderLlama == null
                 || babyZombie == null || preRolledNone == null || preRolledRestore == null) {
             throw new IllegalStateException("Failed to create load test mobs");
         }
         babyZombie.setBaby(true);
 
-        List<Mob> all = List.of(cow, skeleton, husk, traderLlama, babyZombie, preRolledNone, preRolledRestore);
+        List<Mob> all = List.of(pig, skeleton, husk, traderLlama, babyZombie, preRolledNone, preRolledRestore);
         for (int i = 0; i < all.size(); i++) {
             all.get(i).moveTo(base.getX() - 2.0 + i, base.getY(), base.getZ() + 0.5, 0.0f, 0.0f);
         }
@@ -294,7 +294,7 @@ public final class CorePlatformAndCrossMobGameTest {
                 level, placed, prevDiff, all, server, new AABB(base).inflate(16.0));
 
         // 1. Ineligible mobs must stay NOT_ELIGIBLE & unrolled
-        for (Mob ineligible : List.of(cow, skeleton, husk, traderLlama, babyZombie)) {
+        for (Mob ineligible : List.of(pig, skeleton, husk, traderLlama, babyZombie)) {
             MobModuleSpawnService.SpawnRollResult r = MobModuleSpawnService.onEntityLoad(ineligible, level, 1000L);
             IsDeathMobData data = (IsDeathMobData) ineligible;
             IsDeathTestHelper.assertTrueWithCleanup(helper,

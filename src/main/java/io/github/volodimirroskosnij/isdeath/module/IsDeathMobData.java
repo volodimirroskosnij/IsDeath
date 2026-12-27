@@ -2,6 +2,7 @@ package io.github.volodimirroskosnij.isdeath.module;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,6 +30,9 @@ public interface IsDeathMobData {
     GoalSelector isdeath$getGoalSelector();
 
     GoalSelector isdeath$getTargetSelector();
+
+    default void isdeath$setNavigation(PathNavigation navigation) {
+    }
 
     @Nullable
     default MobModule isdeath$resolveActiveModule(net.minecraft.world.entity.Mob mob) {

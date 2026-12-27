@@ -1,9 +1,12 @@
 package io.github.volodimirroskosnij.isdeath.mixin;
 
+import io.github.volodimirroskosnij.isdeath.effect.TotemBlessingService;
+import io.github.volodimirroskosnij.isdeath.module.IsDeathLivingData;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -13,6 +16,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -22,20 +26,87 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin {
+public abstract class LivingEntityMixin implements IsDeathLivingData {
+
+    @Unique
+    private static final String ISDEATH_NBT_TOTEM_BANNED = "isdeath_totem_banned";
 
     @Unique
     private boolean isdeath$cleanedUp;
 
+    @Unique
+    private boolean isdeath$totemBanned;
+
+    @Override
+    public boolean isdeath$isTotemBanned() {
+        return this.isdeath$totemBanned;
+    }
+
+    @Override
+    public void isdeath$setTotemBanned(boolean banned) {
+        this.isdeath$totemBanned = banned;
+    }
+
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void isdeath$saveLivingData(CompoundTag tag, CallbackInfo ci) {
+        if (this.isdeath$totemBanned) {
+            tag.putBoolean(ISDEATH_NBT_TOTEM_BANNED, true);
+        }
+    }
+
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void isdeath$readLivingData(CompoundTag tag, CallbackInfo ci) {
+        this.isdeath$totemBanned = tag.getBoolean(ISDEATH_NBT_TOTEM_BANNED);
+    }
+
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
-    private void isdeath$allowTinyBeeUndeadPoison(
+    private void isdeath$controlCustomEffects(
             MobEffectInstance effectInstance,
             CallbackInfoReturnable<Boolean> cir
     ) {
+        if (this.isdeath$totemBanned && TotemBlessingService.isTotemBlessingEffect(effectInstance)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (effectInstance != null
                 && effectInstance.getEffect() == MobEffects.POISON
                 && TinyBeeController.isBypassingUndeadPoisonImmunity()) {
             cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
+    private void isdeath$handleTotemBlessingAndBan(
+            DamageSource source,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.level().isClientSide) {
+            return;
+        }
+        Boolean handled = TotemBlessingService.tryConsumeTotemProtection(self, source);
+        if (handled != null) {
+            cir.setReturnValue(handled);
+        }
+    }
+
+    @Inject(method = "shouldDropLoot", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlAllLootDrops(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsAllDrops(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "shouldDropExperience", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlExperienceDrops(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsAllDrops(mob)) {
+                cir.setReturnValue(false);
+            }
         }
     }
 
@@ -141,6 +212,26 @@ public abstract class LivingEntityMixin {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.ignoresFluidMovementAndPush(mob)) {
                 cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "canStandOnFluid", at = @At("HEAD"), cancellable = true)
+    private void isdeath$allowWalkingOnAnyFluid(FluidState fluidState, CallbackInfoReturnable<Boolean> cir) {
+        if (fluidState != null && !fluidState.isEmpty() && (Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.canWalkOnAnyFluid(mob)) {
+                cir.setReturnValue(true);
+            }
+        }
+    }
+
+    @Inject(method = "playHurtSound", at = @At("HEAD"), cancellable = true)
+    private void isdeath$playCustomHurtSound(DamageSource source, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.playCustomHurtSound(mob, source)) {
+                ci.cancel();
             }
         }
     }

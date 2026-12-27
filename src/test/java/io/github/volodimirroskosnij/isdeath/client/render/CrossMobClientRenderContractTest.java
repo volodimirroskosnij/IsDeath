@@ -9,6 +9,11 @@ import io.github.volodimirroskosnij.isdeath.client.render.bee.PufikSaddleLayer;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeCamelGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeCamelGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.KamikazeRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.cow.SacredCowGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.cow.SacredCowGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.cow.SektantCowRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.llama.minigun.MinigunLlamaGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.llama.minigun.MinigunLlamaGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.llama.minigun.MinigunLlamaRendererSupport;
@@ -78,6 +83,10 @@ class CrossMobClientRenderContractTest {
                         <= FatSheepRendererSupport.MAX_HEAD_YAW_DEG);
                 assertTrue(Math.abs(FatSheepRendererSupport.clampHeadPitch(angle))
                         <= FatSheepRendererSupport.MAX_HEAD_PITCH_DEG);
+                assertTrue(Math.abs(SektantCowRendererSupport.clampHeadYaw(angle))
+                        <= SektantCowRendererSupport.MAX_HEAD_YAW_DEG);
+                assertTrue(Math.abs(SektantCowRendererSupport.clampHeadPitch(angle))
+                        <= SektantCowRendererSupport.MAX_HEAD_PITCH_DEG);
             }));
         }
         return tests.stream();
@@ -91,6 +100,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(2.0f, MinigunLlamaRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, SurpriseLlamaRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, FatSheepRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
+        assertEquals(2.0f, SektantCowRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
 
         // +355 deg == -5 deg
         assertEquals(-5.0f, MoleRendererSupport.clampHeadYaw(355.0f), 1e-4f);
@@ -98,6 +108,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(-5.0f, MinigunLlamaRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, SurpriseLlamaRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, FatSheepRendererSupport.clampHeadYaw(355.0f), 1e-4f);
+        assertEquals(-5.0f, SektantCowRendererSupport.clampHeadYaw(355.0f), 1e-4f);
 
         // +/-360 deg == 0 deg
         assertEquals(0.0f, MoleRendererSupport.clampHeadYaw(360.0f), 1e-4f);
@@ -105,6 +116,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(0.0f, MinigunLlamaRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, SurpriseLlamaRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
         assertEquals(0.0f, FatSheepRendererSupport.clampHeadPitch(360.0f), 1e-4f);
+        assertEquals(0.0f, SektantCowRendererSupport.clampHeadPitch(360.0f), 1e-4f);
     }
 
     @Test
@@ -121,8 +133,12 @@ class CrossMobClientRenderContractTest {
         FatSheepGeoModel sheepModel1 = new FatSheepGeoModel(1);
         FatSheepGeoModel sheepModel2 = new FatSheepGeoModel(2);
         FatSheepGeoModel sheepModel3 = new FatSheepGeoModel(3);
+        SacredCowGeoAnimatable sacredCowAnim = new SacredCowGeoAnimatable();
+        SacredCowGeoModel sacredCowModel = new SacredCowGeoModel();
+        CowGuardianGeoAnimatable guardianCowAnim = new CowGuardianGeoAnimatable();
+        CowGuardianGeoModel guardianCowModel = new CowGuardianGeoModel();
 
-        List<ResourceLocation> expected = List.of(
+        List<ResourceLocation> expected = new java.util.ArrayList<>(List.of(
                 moleModel.getModelResource(moleAnim),
                 moleModel.getAnimationResource(moleAnim),
                 moleModel.getTextureResource(moleAnim),
@@ -148,8 +164,18 @@ class CrossMobClientRenderContractTest {
                 sheepModel2.getTextureResource(sheepAnim),
                 sheepModel3.getModelResource(sheepAnim),
                 sheepModel3.getTextureResource(sheepAnim),
+                sacredCowModel.getModelResource(sacredCowAnim),
+                sacredCowModel.getTextureResource(sacredCowAnim),
+                sacredCowModel.getAnimationResource(sacredCowAnim),
+                SektantCowRendererSupport.SACRED_GLOW_TEXTURE,
+                guardianCowModel.getModelResource(guardianCowAnim),
+                guardianCowModel.getAnimationResource(guardianCowAnim),
+                new ResourceLocation("isdeath", "textures/mob_effect/totem_blessing.png"),
                 PufikSaddleLayer.SADDLE_TEXTURE
-        );
+        ));
+        for (int v = 0; v < 10; v++) {
+            expected.add(SektantCowRendererSupport.getGuardianTexture(v));
+        }
 
         Set<Path> referencedFiles = new java.util.HashSet<>();
         for (ResourceLocation rl : expected) {
