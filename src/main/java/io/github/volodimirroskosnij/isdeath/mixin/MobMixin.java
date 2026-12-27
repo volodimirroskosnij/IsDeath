@@ -48,6 +48,10 @@ public abstract class MobMixin implements IsDeathMobData {
     private static final EntityDataAccessor<Byte> ISDEATH_DATA_ACTION_FLAGS =
             SynchedEntityData.defineId(Mob.class, EntityDataSerializers.BYTE);
 
+    @Unique
+    private static final EntityDataAccessor<Integer> ISDEATH_DATA_MODULE_INT =
+            SynchedEntityData.defineId(Mob.class, EntityDataSerializers.INT);
+
     @Shadow
     @Final
     protected GoalSelector goalSelector;
@@ -82,6 +86,7 @@ public abstract class MobMixin implements IsDeathMobData {
         Mob self = (Mob) (Object) this;
         self.getEntityData().define(ISDEATH_DATA_MODULE_ID, "");
         self.getEntityData().define(ISDEATH_DATA_ACTION_FLAGS, (byte) 0);
+        self.getEntityData().define(ISDEATH_DATA_MODULE_INT, 0);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
@@ -303,6 +308,7 @@ public abstract class MobMixin implements IsDeathMobData {
         this.isdeath$cachedModuleGeneration = -1;
         isdeath$syncModuleId(this.isdeath$moduleId);
         isdeath$setActionFlags((byte) 0);
+        isdeath$setModuleInt(0);
         ((Mob) (Object) this).refreshDimensions();
     }
 
@@ -401,7 +407,25 @@ public abstract class MobMixin implements IsDeathMobData {
     }
 
     @Override
+    public int isdeath$getModuleInt() {
+        return ((Mob) (Object) this).getEntityData().get(ISDEATH_DATA_MODULE_INT);
+    }
+
+    @Override
+    public void isdeath$setModuleInt(int value) {
+        Mob self = (Mob) (Object) this;
+        if (self.getEntityData().get(ISDEATH_DATA_MODULE_INT) != value) {
+            self.getEntityData().set(ISDEATH_DATA_MODULE_INT, value);
+        }
+    }
+
+    @Override
     public boolean isdeath$isModuleIdDataKey(EntityDataAccessor<?> key) {
         return ISDEATH_DATA_MODULE_ID.equals(key);
+    }
+
+    @Override
+    public boolean isdeath$isDimensionSyncDataKey(EntityDataAccessor<?> key) {
+        return ISDEATH_DATA_MODULE_ID.equals(key) || ISDEATH_DATA_MODULE_INT.equals(key);
     }
 }

@@ -564,16 +564,22 @@ public final class MoleStressGameTest {
         final int fNone = noneCount;
         final int fTie = luckyTieCount;
 
+        final int warmupTicks = 10;
+        final int sampleTicks = 60;
         final int[] ticks = new int[1];
-        final long[] nanos = new long[60];
+        final long[] nanos = new long[sampleTicks];
         helper.onEachTick(() -> {
             int t = ticks[0]++;
-            if (t < 60) {
-                nanos[t] = latestServerTickNanos(server);
+            if (t < warmupTicks) {
+                return;
+            }
+            int sampleIdx = t - warmupTicks;
+            if (sampleIdx < sampleTicks) {
+                nanos[sampleIdx] = latestServerTickNanos(server);
                 return;
             }
 
-            IsDeathTestHelper.StressTickMetrics stats = MoleTestHelper.computeTickMetrics(nanos, 60);
+            IsDeathTestHelper.StressTickMetrics stats = MoleTestHelper.computeTickMetrics(nanos, sampleTicks);
             for (Zombie baby : babies) {
                 MoleTestHelper.assertTrueWithCleanup(helper,
                         ((IsDeathMobData) baby).isdeath$getModuleId() == null,

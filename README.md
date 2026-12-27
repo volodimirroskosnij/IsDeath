@@ -9,6 +9,7 @@
 - **Верблюд** — kamikaze
 - **Бджола** — tiny, pufik
 - **Лама** — minigun, surprise
+- **Вівця** — fat_sheep
 
 ## Залежності
 

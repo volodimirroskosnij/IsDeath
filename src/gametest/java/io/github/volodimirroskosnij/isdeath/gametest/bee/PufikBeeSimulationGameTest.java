@@ -328,38 +328,44 @@ public final class PufikBeeSimulationGameTest {
 
         BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
         List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -4, 12, -1, 8, -4, 4, Blocks.STONE.defaultBlockState());
 
-        Bee saddledPufik = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 2.0, base.getZ() + 0.5);
-        Bee barePufik = BeeTestHelper.spawnPufik(level, base.getX() + 8.5, base.getY() + 2.0, base.getZ() + 0.5);
-        BotHandle ownerBot = IsDeathTestHelper.spawnBot(
-                level, "PufikDropBot", new Vec3(base.getX() + 4.0, base.getY(), base.getZ() + 0.5),
-                GameType.SURVIVAL, true);
+        helper.runAfterDelay(2, () -> {
+            Bee saddledPufik = BeeTestHelper.spawnPufik(level, base.getX() + 0.5, base.getY() + 2.0, base.getZ() + 0.5);
+            Bee barePufik = BeeTestHelper.spawnPufik(level, base.getX() + 8.5, base.getY() + 2.0, base.getZ() + 0.5);
+            BotHandle ownerBot = IsDeathTestHelper.spawnBot(
+                    level, "PufikDropBot", new Vec3(base.getX() + 4.0, base.getY(), base.getZ() + 0.5),
+                    GameType.SURVIVAL, true);
 
-        Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
-                level, placed, prevDiff, List.of(saddledPufik, barePufik), server, new AABB(base).inflate(20.0));
+            Runnable doCleanup = () -> {
+                IsDeathTestHelper.cleanup(
+                        level, placed, prevDiff, List.of(saddledPufik, barePufik), server, new AABB(base).inflate(20.0));
+                IsDeathTestHelper.setChunkForceBox(level, base, 1, false);
+            };
 
-        ServerPlayer owner = ownerBot.asServerPlayer();
-        BeeTestHelper.tamePufikWithFlower(saddledPufik, owner, Items.POPPY);
-        BeeTestHelper.equipSaddle(saddledPufik, owner);
-        BeeTestHelper.tamePufikWithFlower(barePufik, owner, Items.POPPY);
+            ServerPlayer owner = ownerBot.asServerPlayer();
+            BeeTestHelper.tamePufikWithFlower(saddledPufik, owner, Items.POPPY);
+            BeeTestHelper.equipSaddle(saddledPufik, owner);
+            BeeTestHelper.tamePufikWithFlower(barePufik, owner, Items.POPPY);
 
-        saddledPufik.kill();
-        barePufik.kill();
+            saddledPufik.kill();
+            barePufik.kill();
 
-        List<ItemEntity> nearSaddled = level.getEntitiesOfClass(
-                ItemEntity.class, new AABB(base).inflate(4.0), e -> e.getItem().is(Items.SADDLE));
-        List<ItemEntity> nearBare = level.getEntitiesOfClass(
-                ItemEntity.class, new AABB(base.offset(8, 0, 0)).inflate(4.0), e -> e.getItem().is(Items.SADDLE));
+            List<ItemEntity> nearSaddled = level.getEntitiesOfClass(
+                    ItemEntity.class, new AABB(base).inflate(4.0), e -> e.getItem().is(Items.SADDLE));
+            List<ItemEntity> nearBare = level.getEntitiesOfClass(
+                    ItemEntity.class, new AABB(base.offset(8, 0, 0)).inflate(4.0), e -> e.getItem().is(Items.SADDLE));
 
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                nearSaddled.size() == 1 && nearSaddled.get(0).getItem().getCount() == 1 && nearBare.isEmpty(),
-                "Saddled Pufik must drop exactly 1 Saddle and unsaddled must drop 0: saddled="
-                        + nearSaddled.size() + " bare=" + nearBare.size(),
-                doCleanup);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    nearSaddled.size() == 1 && nearSaddled.get(0).getItem().getCount() == 1 && nearBare.isEmpty(),
+                    "Saddled Pufik must drop exactly 1 Saddle and unsaddled must drop 0: saddled="
+                            + nearSaddled.size() + " bare=" + nearBare.size(),
+                    doCleanup);
 
-        doCleanup.run();
-        helper.succeed();
+            doCleanup.run();
+            helper.succeed();
+        });
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "pufik_follow_mid_distance", timeoutTicks = 100)

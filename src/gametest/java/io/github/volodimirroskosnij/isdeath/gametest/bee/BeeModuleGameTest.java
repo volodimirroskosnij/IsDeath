@@ -420,112 +420,118 @@ public final class BeeModuleGameTest {
 
         BlockPos base = helper.absolutePos(new BlockPos(4, 10, 4));
         List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -6, 6, -1, 10, -6, 6, Blocks.STONE.defaultBlockState());
 
-        Bee vanilla = spawnBee(level, base.getX() - 3.5, base.getY() + 1.5, base.getZ() + 0.5, null, false);
-        Bee pufik = spawnBee(level, base.getX() + 0.5, base.getY() + 2.0, base.getZ() + 0.5,
-                new PufikBeeModule(), false);
-        BotHandle riderBot = IsDeathTestHelper.spawnBot(
-                level, "PufikTamerBot", new Vec3(base.getX() + 2.5, base.getY(), base.getZ() + 0.5),
-                GameType.SURVIVAL, true);
+        helper.runAfterDelay(2, () -> {
+            Bee vanilla = spawnBee(level, base.getX() - 3.5, base.getY() + 1.5, base.getZ() + 0.5, null, false);
+            Bee pufik = spawnBee(level, base.getX() + 0.5, base.getY() + 2.0, base.getZ() + 0.5,
+                    new PufikBeeModule(), false);
+            BotHandle riderBot = IsDeathTestHelper.spawnBot(
+                    level, "PufikTamerBot", new Vec3(base.getX() + 2.5, base.getY(), base.getZ() + 0.5),
+                    GameType.SURVIVAL, true);
 
-        Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
-                level, placed, prevDiff, List.of(vanilla, pufik), server, new AABB(base).inflate(18.0));
+            Runnable doCleanup = () -> {
+                IsDeathTestHelper.cleanup(
+                        level, placed, prevDiff, List.of(vanilla, pufik), server, new AABB(base).inflate(18.0));
+                IsDeathTestHelper.setChunkForceBox(level, base, 1, false);
+            };
 
-        ServerPlayer player = riderBot.asServerPlayer();
-        IsDeathTestHelper.assertTrueWithCleanup(helper, player != null, "Expected rider bot", doCleanup);
+            ServerPlayer player = riderBot.asServerPlayer();
+            IsDeathTestHelper.assertTrueWithCleanup(helper, player != null, "Expected rider bot", doCleanup);
 
-        // 1. Giant 4.0x hitbox, 300 HP, peaceful when provoked
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                Math.abs(pufik.getBbWidth() - vanilla.getBbWidth() * PufikBeeModule.SCALE) < 0.05f
-                        && Math.abs(pufik.getMaxHealth() - PufikBeeModule.MAX_HEALTH) < 0.01f,
-                "Pufik must be 4.0x scale with 300 HP", doCleanup);
-        pufik.hurt(level.damageSources().playerAttack(player), 4.0f);
-        pufik.setTarget(player);
-        pufik.setRemainingPersistentAngerTime(400);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                pufik.getTarget() == null && !pufik.isAngry(),
-                "Pufik must stay 100% peaceful", doCleanup);
+            // 1. Giant 4.0x hitbox, 300 HP, peaceful when provoked
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    Math.abs(pufik.getBbWidth() - vanilla.getBbWidth() * PufikBeeModule.SCALE) < 0.05f
+                            && Math.abs(pufik.getMaxHealth() - PufikBeeModule.MAX_HEALTH) < 0.01f,
+                    "Pufik must be 4.0x scale with 300 HP", doCleanup);
+            pufik.hurt(level.damageSources().playerAttack(player), 4.0f);
+            pufik.setTarget(player);
+            pufik.setRemainingPersistentAngerTime(400);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    pufik.getTarget() == null && !pufik.isAngry(),
+                    "Pufik must stay 100% peaceful", doCleanup);
 
-        // 2. Wild Pufik cannot be mounted before taming
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        pufik.interact(player, InteractionHand.MAIN_HAND);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                !PufikBeeModule.isTamed(pufik) && player.getVehicle() == null,
-                "Wild untamed Pufik must reject empty-hand mounting", doCleanup);
+            // 2. Wild Pufik cannot be mounted before taming
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            pufik.interact(player, InteractionHand.MAIN_HAND);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    !PufikBeeModule.isTamed(pufik) && player.getVehicle() == null,
+                    "Wild untamed Pufik must reject empty-hand mounting", doCleanup);
 
-        // 3. Tame with 1-10 flowers
-        tamePufikWithFlowers(pufik, player);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                PufikBeeModule.isTamed(pufik) && !PufikBeeModule.isSaddled(pufik),
-                "Feeding 1-10 flowers must tame Pufik without auto-saddling it", doCleanup);
+            // 3. Tame with 1-10 flowers
+            tamePufikWithFlowers(pufik, player);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    PufikBeeModule.isTamed(pufik) && !PufikBeeModule.isSaddled(pufik),
+                    "Feeding 1-10 flowers must tame Pufik without auto-saddling it", doCleanup);
 
-        // 4. Mount tamed unsaddled Pufik -> rider sits with synced bobbing, but cannot steer flight yet
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        InteractionResult mountUnsaddled = pufik.interact(player, InteractionHand.MAIN_HAND);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                mountUnsaddled.consumesAction()
-                        && player.getVehicle() == pufik
-                        && pufik.getControllingPassenger() == null,
-                "Tamed unsaddled Pufik must allow riding without flight control", doCleanup);
+            // 4. Mount tamed unsaddled Pufik -> rider sits with synced bobbing, but cannot steer flight yet
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            InteractionResult mountUnsaddled = pufik.interact(player, InteractionHand.MAIN_HAND);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    mountUnsaddled.consumesAction()
+                            && player.getVehicle() == pufik
+                            && pufik.getControllingPassenger() == null,
+                    "Tamed unsaddled Pufik must allow riding without flight control", doCleanup);
 
-        // Verify synchronized rider bobbing matches BeeModel formula across ticks
-        pufik.tickCount = 0;
-        double offsetT0 = pufik.getPassengersRidingOffset();
-        pufik.tickCount = 17;
-        double offsetT17 = pufik.getPassengersRidingOffset();
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                Math.abs(offsetT0 - offsetT17) > 0.35,
-                "Pufik riding offset must dynamically bob with BeeModel: t0=" + offsetT0 + " t17=" + offsetT17,
-                doCleanup);
+            // Verify synchronized rider bobbing matches BeeModel formula across ticks
+            pufik.tickCount = 0;
+            double offsetT0 = pufik.getPassengersRidingOffset();
+            pufik.tickCount = 17;
+            double offsetT17 = pufik.getPassengersRidingOffset();
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    Math.abs(offsetT0 - offsetT17) > 0.35,
+                    "Pufik riding offset must dynamically bob with BeeModel: t0=" + offsetT0 + " t17=" + offsetT17,
+                    doCleanup);
 
-        // 5. Dismount, equip saddle, remount -> controlling passenger + 3D flight enabled
-        player.stopRiding();
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SADDLE));
-        InteractionResult saddleRes = pufik.interact(player, InteractionHand.MAIN_HAND);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                saddleRes.consumesAction() && PufikBeeModule.isSaddled(pufik),
-                "Right-clicking tamed Pufik with Saddle must equip it", doCleanup);
+            // 5. Dismount, equip saddle, remount -> controlling passenger + 3D flight enabled
+            player.stopRiding();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SADDLE));
+            InteractionResult saddleRes = pufik.interact(player, InteractionHand.MAIN_HAND);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    saddleRes.consumesAction() && PufikBeeModule.isSaddled(pufik),
+                    "Right-clicking tamed Pufik with Saddle must equip it", doCleanup);
 
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        pufik.interact(player, InteractionHand.MAIN_HAND);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                pufik.getControllingPassenger() == player,
-                "Saddled Pufik must grant rider full flight control", doCleanup);
-        player.stopRiding();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            pufik.interact(player, InteractionHand.MAIN_HAND);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    pufik.getControllingPassenger() == player,
+                    "Saddled Pufik must grant rider full flight control", doCleanup);
+            player.stopRiding();
 
-        // 6. Hand-feeding flowers heals damaged Pufik + nearby meadow flower grazing heals too
-        pufik.setHealth(180.0f);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DANDELION, 2));
-        pufik.interact(player, InteractionHand.MAIN_HAND);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                Math.abs(pufik.getHealth() - 210.0f) < 0.5f,
-                "Hand-feeding flower must heal Pufik +30 HP: hp=" + pufik.getHealth(), doCleanup);
+            // 6. Hand-feeding flowers heals damaged Pufik + nearby meadow flower grazing heals too
+            pufik.setHealth(180.0f);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DANDELION, 2));
+            pufik.interact(player, InteractionHand.MAIN_HAND);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    Math.abs(pufik.getHealth() - 210.0f) < 0.5f,
+                    "Hand-feeding flower must heal Pufik +30 HP: hp=" + pufik.getHealth(), doCleanup);
 
-        BlockPos grassPos = base.offset(0, -1, 0);
-        BlockPos flowerPos = base.offset(0, 0, 0);
-        level.setBlock(grassPos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-        level.setBlock(flowerPos, Blocks.OXEYE_DAISY.defaultBlockState(), 3);
-        placed.add(grassPos);
-        placed.add(flowerPos);
-        boolean grazed = PufikBeeController.tryGrazeNearbyFlower(level, pufik);
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                grazed && Math.abs(pufik.getHealth() - 225.0f) < 0.5f,
-                "Grazing flower meadow must heal Pufik +15 HP: grazed=" + grazed + " hp=" + pufik.getHealth(),
-                doCleanup);
+            BlockPos grassPos = base.offset(0, -1, 0);
+            BlockPos flowerPos = base.offset(0, 0, 0);
+            level.setBlock(grassPos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+            level.setBlock(flowerPos, Blocks.OXEYE_DAISY.defaultBlockState(), 3);
+            placed.add(grassPos);
+            placed.add(flowerPos);
+            boolean grazed = PufikBeeController.tryGrazeNearbyFlower(level, pufik);
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    grazed && Math.abs(pufik.getHealth() - 225.0f) < 0.5f,
+                    "Grazing flower meadow must heal Pufik +15 HP: grazed=" + grazed + " hp=" + pufik.getHealth(),
+                    doCleanup);
 
-        // 7. Killing saddled Pufik drops Saddle item
-        pufik.kill();
-        List<ItemEntity> droppedSaddles = level.getEntitiesOfClass(
-                ItemEntity.class,
-                new AABB(base).inflate(10.0),
-                item -> item.getItem().is(Items.SADDLE)
-        );
-        IsDeathTestHelper.assertTrueWithCleanup(helper, !droppedSaddles.isEmpty(),
-                "Saddled Pufik must drop Saddle on death", doCleanup);
+            // 7. Killing saddled Pufik drops Saddle item
+            pufik.kill();
+            List<ItemEntity> droppedSaddles = level.getEntitiesOfClass(
+                    ItemEntity.class,
+                    new AABB(base).inflate(10.0),
+                    item -> item.getItem().is(Items.SADDLE)
+            );
+            IsDeathTestHelper.assertTrueWithCleanup(helper, !droppedSaddles.isEmpty(),
+                    "Saddled Pufik must drop Saddle on death", doCleanup);
 
-        doCleanup.run();
-        helper.succeed();
+            doCleanup.run();
+            helper.succeed();
+        });
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "bee_pufik_follow_and_stay", timeoutTicks = 120)
@@ -743,59 +749,68 @@ public final class BeeModuleGameTest {
 
         BlockPos base = helper.absolutePos(new BlockPos(4, 15, 4));
         List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 5, -1, 7, -5, 5, Blocks.STONE.defaultBlockState());
 
-        BotHandle bot = IsDeathTestHelper.spawnBot(
-                level, "BeeCmdBot", new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5),
-                GameType.SURVIVAL, true);
-        ServerPlayer player = bot.asServerPlayer();
+        helper.runAfterDelay(2, () -> {
+            BotHandle bot = IsDeathTestHelper.spawnBot(
+                    level, "BeeCmdBot", new Vec3(base.getX() + 0.5, base.getY(), base.getZ() + 0.5),
+                    GameType.SURVIVAL, true);
+            ServerPlayer player = bot.asServerPlayer();
 
-        Runnable doCleanup = () -> {
-            List<Bee> spawned = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(20.0));
-            IsDeathTestHelper.cleanup(level, placed, prevDiff, new ArrayList<>(spawned),
-                    server, new AABB(base).inflate(20.0));
-        };
+            Runnable doCleanup = () -> {
+                List<Bee> spawned = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(20.0));
+                IsDeathTestHelper.cleanup(level, placed, prevDiff, new ArrayList<>(spawned),
+                        server, new AABB(base).inflate(20.0));
+                IsDeathTestHelper.setChunkForceBox(level, base, 1, false);
+            };
 
-        CommandSourceStack source = player.createCommandSourceStack();
-        var dispatcher = server.getCommands().getDispatcher();
+            try {
+                CommandSourceStack source = player.createCommandSourceStack();
+                var dispatcher = server.getCommands().getDispatcher();
 
-        // 1. Autocomplete for /isdeath spawn minecraft:bee <module> must include tiny, pufik, random, none
-        ParseResults<CommandSourceStack> parsed = dispatcher.parse("isdeath spawn minecraft:bee ", source);
-        Suggestions suggestions = dispatcher.getCompletionSuggestions(parsed).join();
-        Set<String> suggested = suggestions.getList().stream()
-                .map(Suggestion::getText)
-                .collect(Collectors.toSet());
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                suggested.contains(TinyBeeModule.ID)
-                        && suggested.contains(PufikBeeModule.ID)
-                        && suggested.contains("random")
-                        && suggested.contains("none")
-                        && !suggested.contains("mole")
-                        && !suggested.contains("kamikaze"),
-                "Bee command autocomplete must filter exclusively to Bee modules: " + suggested, doCleanup);
+                // 1. Autocomplete for /isdeath spawn minecraft:bee <module> must include tiny, pufik, random, none
+                ParseResults<CommandSourceStack> parsed = dispatcher.parse("isdeath spawn minecraft:bee ", source);
+                Suggestions suggestions = dispatcher.getCompletionSuggestions(parsed).join();
+                Set<String> suggested = suggestions.getList().stream()
+                        .map(Suggestion::getText)
+                        .collect(Collectors.toSet());
+                IsDeathTestHelper.assertTrueWithCleanup(helper,
+                        suggested.contains(TinyBeeModule.ID)
+                                && suggested.contains(PufikBeeModule.ID)
+                                && suggested.contains("random")
+                                && suggested.contains("none")
+                                && !suggested.contains("mole")
+                                && !suggested.contains("kamikaze"),
+                        "Bee command autocomplete must filter exclusively to Bee modules: " + suggested, doCleanup);
 
-        // 2. Spawn 2 Tiny Bees, 1 Pufik, and 1 plain Bee via /isdeath spawn (and reject cross-mob module)
-        int resTiny1 = dispatcher.execute("isdeath spawn minecraft:bee tiny", source);
-        int resTiny2 = dispatcher.execute("isdeath spawn minecraft:bee tiny", source);
-        int resPufik = dispatcher.execute("isdeath spawn minecraft:bee pufik", source);
-        int resNone = dispatcher.execute("isdeath spawn minecraft:bee none", source);
-        int resInvalid = dispatcher.execute("isdeath spawn minecraft:bee mole", source);
+                // 2. Spawn 2 Tiny Bees, 1 Pufik, and 1 plain Bee via /isdeath spawn (and reject cross-mob module)
+                int resTiny1 = dispatcher.execute("isdeath spawn minecraft:bee tiny", source);
+                int resTiny2 = dispatcher.execute("isdeath spawn minecraft:bee tiny", source);
+                int resPufik = dispatcher.execute("isdeath spawn minecraft:bee pufik", source);
+                int resNone = dispatcher.execute("isdeath spawn minecraft:bee none", source);
+                int resInvalid = dispatcher.execute("isdeath spawn minecraft:bee mole", source);
 
-        List<Bee> nearbyBees = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(15.0));
-        long tinyCount = nearbyBees.stream().filter(TinyBeeModule::isTinyBee).count();
-        long pufikCount = nearbyBees.stream().filter(PufikBeeModule::isPufikBee).count();
-        long plainCount = nearbyBees.stream()
-                .filter(b -> !TinyBeeModule.isTinyBee(b) && !PufikBeeModule.isPufikBee(b))
-                .count();
+                List<Bee> nearbyBees = level.getEntitiesOfClass(Bee.class, new AABB(base).inflate(15.0));
+                long tinyCount = nearbyBees.stream().filter(TinyBeeModule::isTinyBee).count();
+                long pufikCount = nearbyBees.stream().filter(PufikBeeModule::isPufikBee).count();
+                long plainCount = nearbyBees.stream()
+                        .filter(b -> !TinyBeeModule.isTinyBee(b) && !PufikBeeModule.isPufikBee(b))
+                        .count();
 
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                resTiny1 == 1 && resTiny2 == 1 && resPufik == 1 && resNone == 1 && resInvalid == 0
-                        && tinyCount == 2 && pufikCount == 1 && plainCount == 1,
-                "Expected 2 Tiny, 1 Pufik, 1 plain Bee and rejected mole: tiny=" + tinyCount
-                        + " pufik=" + pufikCount + " plain=" + plainCount + " invalid=" + resInvalid,
-                doCleanup);
+                IsDeathTestHelper.assertTrueWithCleanup(helper,
+                        resTiny1 == 1 && resTiny2 == 1 && resPufik == 1 && resNone == 1 && resInvalid == 0
+                                && tinyCount == 2 && pufikCount == 1 && plainCount == 1,
+                        "Expected 2 Tiny, 1 Pufik, 1 plain Bee and rejected mole: tiny=" + tinyCount
+                                + " pufik=" + pufikCount + " plain=" + plainCount + " invalid=" + resInvalid,
+                        doCleanup);
 
-        doCleanup.run();
-        helper.succeed();
+                doCleanup.run();
+                helper.succeed();
+            } catch (Exception e) {
+                doCleanup.run();
+                helper.fail("Command execution failed: " + e.getMessage());
+            }
+        });
     }
 }

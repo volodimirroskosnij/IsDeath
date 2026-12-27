@@ -135,7 +135,7 @@ public abstract class EntityMixin {
     private void isdeath$refreshDimensionsOnModuleSync(EntityDataAccessor<?> key, CallbackInfo ci) {
         if ((Object) this instanceof Mob mob
                 && mob instanceof IsDeathMobData data
-                && data.isdeath$isModuleIdDataKey(key)) {
+                && data.isdeath$isDimensionSyncDataKey(key)) {
             mob.refreshDimensions();
         }
     }

@@ -13,6 +13,8 @@ import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.minigun.MinigunLlamaModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
+import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
+import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.mole.MoleModule;
 import java.util.List;
@@ -48,7 +50,10 @@ class ModuleRegistryTest {
                         PufikBeeModule.ID,
                         MinigunLlamaModule.ID,
                         SurpriseLlamaModule.ID,
-                        LlamaStubModule.STUB_1_ID
+                        LlamaStubModule.STUB_1_ID,
+                        FatSheepModule.ID,
+                        SheepStubModule.STUB_1_ID,
+                        SheepStubModule.STUB_2_ID
                 ),
                 List.copyOf(ModuleRegistry.getAllIds())
         );
@@ -64,6 +69,9 @@ class ModuleRegistryTest {
         MobModule minigunLlama = ModuleRegistry.get(MinigunLlamaModule.ID);
         MobModule surpriseLlama = ModuleRegistry.get(SurpriseLlamaModule.ID);
         MobModule llamaStub1 = ModuleRegistry.get(LlamaStubModule.STUB_1_ID);
+        MobModule fatSheep = ModuleRegistry.get(FatSheepModule.ID);
+        MobModule sheepStub1 = ModuleRegistry.get(SheepStubModule.STUB_1_ID);
+        MobModule sheepStub2 = ModuleRegistry.get(SheepStubModule.STUB_2_ID);
 
         assertNotNull(mole);
         assertNotNull(zombieStub1);
@@ -76,6 +84,9 @@ class ModuleRegistryTest {
         assertNotNull(minigunLlama);
         assertNotNull(surpriseLlama);
         assertNotNull(llamaStub1);
+        assertNotNull(fatSheep);
+        assertNotNull(sheepStub1);
+        assertNotNull(sheepStub2);
 
         assertEquals("module.isdeath.mole", mole.getTranslationKey());
         assertEquals("module.isdeath.zombie.stub.1", zombieStub1.getTranslationKey());
@@ -88,6 +99,9 @@ class ModuleRegistryTest {
         assertEquals("module.isdeath.minigun", minigunLlama.getTranslationKey());
         assertEquals("module.isdeath.surprise", surpriseLlama.getTranslationKey());
         assertEquals("module.isdeath.llama.stub.1", llamaStub1.getTranslationKey());
+        assertEquals("module.isdeath.fat_sheep", fatSheep.getTranslationKey());
+        assertEquals("module.isdeath.sheep.stub.1", sheepStub1.getTranslationKey());
+        assertEquals("module.isdeath.sheep.stub.2", sheepStub2.getTranslationKey());
 
         assertFalse(mole.shouldResetVanillaAi());
         assertFalse(zombieStub1.shouldResetVanillaAi());
@@ -100,6 +114,9 @@ class ModuleRegistryTest {
         assertTrue(minigunLlama.shouldResetVanillaAi());
         assertTrue(surpriseLlama.shouldResetVanillaAi());
         assertFalse(llamaStub1.shouldResetVanillaAi());
+        assertTrue(fatSheep.shouldResetVanillaAi());
+        assertFalse(sheepStub1.shouldResetVanillaAi());
+        assertFalse(sheepStub2.shouldResetVanillaAi());
     }
 
     @Test

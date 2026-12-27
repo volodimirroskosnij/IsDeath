@@ -15,6 +15,9 @@ import io.github.volodimirroskosnij.isdeath.client.render.llama.minigun.MinigunL
 import io.github.volodimirroskosnij.isdeath.client.render.llama.surprise.SurpriseLlamaGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.llama.surprise.SurpriseLlamaGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.llama.surprise.SurpriseLlamaRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleZombieGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleZombieGeoModel;
@@ -71,6 +74,10 @@ class CrossMobClientRenderContractTest {
                         <= SurpriseLlamaRendererSupport.MAX_HEAD_YAW_DEG);
                 assertTrue(Math.abs(SurpriseLlamaRendererSupport.clampHeadPitch(angle))
                         <= SurpriseLlamaRendererSupport.MAX_HEAD_PITCH_DEG);
+                assertTrue(Math.abs(FatSheepRendererSupport.clampHeadYaw(angle))
+                        <= FatSheepRendererSupport.MAX_HEAD_YAW_DEG);
+                assertTrue(Math.abs(FatSheepRendererSupport.clampHeadPitch(angle))
+                        <= FatSheepRendererSupport.MAX_HEAD_PITCH_DEG);
             }));
         }
         return tests.stream();
@@ -83,18 +90,21 @@ class CrossMobClientRenderContractTest {
         assertEquals(2.0f, KamikazeRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, MinigunLlamaRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, SurpriseLlamaRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
+        assertEquals(2.0f, FatSheepRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
 
         // +355 deg == -5 deg
         assertEquals(-5.0f, MoleRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, KamikazeRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, MinigunLlamaRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, SurpriseLlamaRendererSupport.clampHeadYaw(355.0f), 1e-4f);
+        assertEquals(-5.0f, FatSheepRendererSupport.clampHeadYaw(355.0f), 1e-4f);
 
         // +/-360 deg == 0 deg
         assertEquals(0.0f, MoleRendererSupport.clampHeadYaw(360.0f), 1e-4f);
         assertEquals(0.0f, KamikazeRendererSupport.clampHeadYaw(-360.0f), 1e-4f);
         assertEquals(0.0f, MinigunLlamaRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, SurpriseLlamaRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
+        assertEquals(0.0f, FatSheepRendererSupport.clampHeadPitch(360.0f), 1e-4f);
     }
 
     @Test
@@ -107,6 +117,10 @@ class CrossMobClientRenderContractTest {
         MinigunLlamaGeoModel minModel = new MinigunLlamaGeoModel();
         SurpriseLlamaGeoAnimatable surAnim = new SurpriseLlamaGeoAnimatable();
         SurpriseLlamaGeoModel surModel = new SurpriseLlamaGeoModel();
+        FatSheepGeoAnimatable sheepAnim = new FatSheepGeoAnimatable();
+        FatSheepGeoModel sheepModel1 = new FatSheepGeoModel(1);
+        FatSheepGeoModel sheepModel2 = new FatSheepGeoModel(2);
+        FatSheepGeoModel sheepModel3 = new FatSheepGeoModel(3);
 
         List<ResourceLocation> expected = List.of(
                 moleModel.getModelResource(moleAnim),
@@ -127,6 +141,13 @@ class CrossMobClientRenderContractTest {
                 surModel.getAnimationResource(surAnim),
                 surModel.getTextureResource(surAnim),
                 SurpriseLlamaRendererSupport.GLOW_TEXTURE,
+                sheepModel1.getModelResource(sheepAnim),
+                sheepModel1.getTextureResource(sheepAnim),
+                sheepModel1.getAnimationResource(sheepAnim),
+                sheepModel2.getModelResource(sheepAnim),
+                sheepModel2.getTextureResource(sheepAnim),
+                sheepModel3.getModelResource(sheepAnim),
+                sheepModel3.getTextureResource(sheepAnim),
                 PufikSaddleLayer.SADDLE_TEXTURE
         );
 

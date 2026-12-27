@@ -48,7 +48,18 @@ public interface IsDeathMobData {
     default void isdeath$setActionFlags(byte flags) {
     }
 
+    default int isdeath$getModuleInt() {
+        return 0;
+    }
+
+    default void isdeath$setModuleInt(int value) {
+    }
+
     default boolean isdeath$isModuleIdDataKey(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
         return false;
+    }
+
+    default boolean isdeath$isDimensionSyncDataKey(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
+        return isdeath$isModuleIdDataKey(key);
     }
 }

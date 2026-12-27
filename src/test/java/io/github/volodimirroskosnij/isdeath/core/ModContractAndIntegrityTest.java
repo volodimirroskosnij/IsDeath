@@ -16,6 +16,7 @@ import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
+import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import java.awt.image.BufferedImage;
@@ -203,7 +204,9 @@ class ModContractAndIntegrityTest {
                 new ZombieStubModule(ZombieStubModule.STUB_2_ID),
                 new CamelStubModule(CamelStubModule.STUB_1_ID),
                 new CamelStubModule(CamelStubModule.STUB_2_ID),
-                new LlamaStubModule(LlamaStubModule.STUB_1_ID)
+                new LlamaStubModule(LlamaStubModule.STUB_1_ID),
+                new SheepStubModule(SheepStubModule.STUB_1_ID),
+                new SheepStubModule(SheepStubModule.STUB_2_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -223,6 +226,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new CamelStubModule(CamelStubModule.STUB_1_ID).supportsEntityType(EntityType.HORSE));
         assertTrue(new LlamaStubModule(LlamaStubModule.STUB_1_ID).supportsEntityType(EntityType.LLAMA));
         assertFalse(new LlamaStubModule(LlamaStubModule.STUB_1_ID).supportsEntityType(EntityType.TRADER_LLAMA));
+        assertTrue(new SheepStubModule(SheepStubModule.STUB_1_ID).supportsEntityType(EntityType.SHEEP));
+        assertFalse(new SheepStubModule(SheepStubModule.STUB_1_ID).supportsEntityType(EntityType.COW));
     }
 
     @Test
@@ -289,7 +294,9 @@ class ModContractAndIntegrityTest {
         };
 
         assertEquals((byte) 0, stubData.isdeath$getActionFlags());
+        assertEquals(0, stubData.isdeath$getModuleInt());
         assertFalse(stubData.isdeath$isModuleIdDataKey(null));
+        assertFalse(stubData.isdeath$isDimensionSyncDataKey(null));
         assertNull(stubData.isdeath$resolveActiveModule(null));
     }
 

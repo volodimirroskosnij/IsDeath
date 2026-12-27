@@ -10,6 +10,7 @@
     "EntityRendererAccessor",
     "LivingEntityRendererMixin",
     "LlamaRendererMixin",
+    "SheepRendererMixin",
     "ZombieRendererMixin"
   ],
   "injectors": {

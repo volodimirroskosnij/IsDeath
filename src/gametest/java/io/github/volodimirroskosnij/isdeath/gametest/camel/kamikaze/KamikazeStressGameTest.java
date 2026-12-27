@@ -235,9 +235,13 @@ public final class KamikazeStressGameTest {
             }
         });
 
-        // Arena 1 (Y=20): 16 Kamikazes leaping simultaneously toward protected Survival bots (16 * 10 = 160 explosions!)
+        // Arena 1 (Y=20): 16 Kamikazes leaping simultaneously toward a protected Survival bot (16 * 10 = 160 explosions!)
+        // Sealed bedrock box prevents 150 concurrent End-Crystal blasts from flinging a leaping camel into unloaded chunks.
         BlockPos leapBase = new BlockPos(anchor.getX(), 20, anchor.getZ());
-        CamelTestHelper.buildFloor(level, placed, leapBase, -12, 16, -1, -12, 12, Blocks.BEDROCK.defaultBlockState());
+        BlockPos volleyBase = new BlockPos(anchor.getX(), 80, anchor.getZ());
+        CamelTestHelper.setChunkForceBox(level, volleyBase, 2, true);
+        IsDeathTestHelper.buildSealedTunnelSegment(
+                level, placed, leapBase, -12, 16, -1, 10, -12, 12, Blocks.BEDROCK.defaultBlockState());
         for (int i = 0; i < 16; i++) {
             double angle = (Math.PI * 2.0 * i) / 16.0;
             Camel c = CamelTestHelper.spawnKamikaze(
@@ -250,8 +254,6 @@ public final class KamikazeStressGameTest {
                 GameType.SURVIVAL, true);
 
         // Arena 2 (Y=80): 16 sleeping Kamikazes spaced 12m apart so blasts cannot deflect neighbor snowballs (16 * 5 = 80 explosions!)
-        BlockPos volleyBase = new BlockPos(anchor.getX(), 80, anchor.getZ());
-        CamelTestHelper.setChunkForceBox(level, volleyBase, 2, true);
         CamelTestHelper.buildFloor(level, placed, volleyBase, -22, 22, -1, -22, 22, Blocks.BEDROCK.defaultBlockState());
         BotHandle shooterBot = CamelTestHelper.spawnBot(level, "KamiVolleyShooterBot",
                 new Vec3(volleyBase.getX() - 20.0, volleyBase.getY(), volleyBase.getZ() + 0.5),
@@ -429,17 +431,23 @@ public final class KamikazeStressGameTest {
         final int fS2 = stub2Count;
         final int fNone = noneCount;
         final int fTie = tieCount;
+        final int warmupTicks = 10;
+        final int sampleTicks = 60;
         final int[] ticks = new int[1];
-        final long[] nanos = new long[60];
+        final long[] nanos = new long[sampleTicks];
 
         helper.onEachTick(() -> {
             int t = ticks[0]++;
-            if (t < 60) {
-                nanos[t] = CamelTestHelper.latestServerTickNanos(server);
+            if (t < warmupTicks) {
+                return;
+            }
+            int sampleIdx = t - warmupTicks;
+            if (sampleIdx < sampleTicks) {
+                nanos[sampleIdx] = CamelTestHelper.latestServerTickNanos(server);
                 return;
             }
 
-            IsDeathTestHelper.StressTickMetrics stats = CamelTestHelper.computeTickMetrics(nanos, 60);
+            IsDeathTestHelper.StressTickMetrics stats = CamelTestHelper.computeTickMetrics(nanos, sampleTicks);
             for (Camel baby : babies) {
                 CamelTestHelper.assertTrueWithCleanup(helper,
                         ((IsDeathMobData) baby).isdeath$getModuleId() == null,

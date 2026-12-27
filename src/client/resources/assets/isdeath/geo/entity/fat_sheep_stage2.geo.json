@@ -1,0 +1,87 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.fat_sheep_stage2",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 4,
+        "visible_bounds_height": 4,
+        "visible_bounds_offset": [0, 1.80, 0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0, 0, 0]
+        },
+        {
+          "name": "body",
+          "parent": "root",
+          "pivot": [0, 14.50, 1],
+          "cubes": [
+            {"origin": [-7, 7, -9], "size": [14, 13, 20], "uv": [0, 50]}
+          ]
+        },
+        {
+          "name": "wool_coat",
+          "parent": "body",
+          "pivot": [0, 15.50, 1],
+          "cubes": [
+            {"origin": [-11, 5, -13], "size": [22, 21, 28], "uv": [0, 0]},
+            {"origin": [-3, 13.50, 15], "size": [6, 6, 3], "uv": [40, 84]}
+          ]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [0, 18.50, -13],
+          "cubes": [
+            {"origin": [-3, 15.50, -17.80], "size": [6, 6, 5], "uv": [17, 84]}
+          ]
+        },
+        {
+          "name": "head_wool",
+          "parent": "head",
+          "pivot": [0, 18.50, -13],
+          "cubes": [
+            {"origin": [-3, 15.50, -15.60], "size": [6, 6, 3], "inflate": 0.75, "uv": [59, 84]},
+            {"origin": [-3, 15.50, -17.80], "size": [6, 6, 3], "inflate": 0.08, "uv": [78, 84]}
+          ]
+        },
+        {
+          "name": "right_front_leg",
+          "parent": "root",
+          "pivot": [-6, 7, -7.50],
+          "cubes": [
+            {"origin": [-8, 0, -9.50], "size": [4, 8, 4], "uv": [69, 50]}
+          ]
+        },
+        {
+          "name": "left_front_leg",
+          "parent": "root",
+          "pivot": [6, 7, -7.50],
+          "cubes": [
+            {"origin": [4, 0, -9.50], "size": [4, 8, 4], "uv": [86, 50]}
+          ]
+        },
+        {
+          "name": "right_hind_leg",
+          "parent": "root",
+          "pivot": [-6, 7, 9],
+          "cubes": [
+            {"origin": [-8, 0, 7], "size": [4, 8, 4], "uv": [103, 50]}
+          ]
+        },
+        {
+          "name": "left_hind_leg",
+          "parent": "root",
+          "pivot": [6, 7, 9],
+          "cubes": [
+            {"origin": [4, 0, 7], "size": [4, 8, 4], "uv": [0, 84]}
+          ]
+        }
+      ]
+    }
+  ]
+}
