@@ -47,9 +47,6 @@ public final class PufikCargoHelper {
     public static final float MODEL_CHEST_DEPTH_X = 2.0f;
     public static final float MODEL_CHEST_TOP_Y = -0.6f;
     public static final float MODEL_CHEST_LID_HEIGHT_Y = 0.7f;
-    public static final float MODEL_CHEST_BASE_HEIGHT_Y = 2.1f;
-    public static final float MODEL_SINGLE_LENGTH_Z = 3.0f;
-    public static final float MODEL_DOUBLE_LENGTH_Z = 6.0f;
     public static final float MAX_LID_OPEN_ANGLE_DEG = 75.0f;
     public static final float LID_OPEN_STEP_PER_TICK = 0.10f;
 
@@ -365,10 +362,6 @@ public final class PufikCargoHelper {
                     saveContainerToNbt(this.moduleState, this.side, this);
                 }
             });
-        }
-
-        public PufikChestSide getSide() {
-            return this.side;
         }
 
         public int getExpectedChestCount() {

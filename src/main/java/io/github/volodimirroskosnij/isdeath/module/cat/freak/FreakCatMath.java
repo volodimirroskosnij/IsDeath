@@ -11,7 +11,6 @@ import net.minecraft.world.phys.Vec3;
 public final class FreakCatMath {
 
     public static final double TRIGGER_RANGE = 2.8;
-    public static final double FLEE_MIN_RANGE = 4.0;
     public static final double FLEE_MAX_RANGE = 10.0;
     public static final int POST_SCENE_COOLDOWN_TICKS = 60;
     public static final double VANILLA_CAT_MAX_HEALTH = 10.0;

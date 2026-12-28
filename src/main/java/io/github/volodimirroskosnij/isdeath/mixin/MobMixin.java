@@ -441,16 +441,6 @@ public abstract class MobMixin implements IsDeathMobData {
     }
 
     @Override
-    public boolean isdeath$isModuleIdDataKey(EntityDataAccessor<?> key) {
-        return ISDEATH_DATA_MODULE_ID.equals(key);
-    }
-
-    @Override
-    public boolean isdeath$isDimensionSyncDataKey(EntityDataAccessor<?> key) {
-        return ISDEATH_DATA_MODULE_ID.equals(key) || ISDEATH_DATA_MODULE_INT.equals(key);
-    }
-
-    @Override
     public void isdeath$onSyncedDataUpdated(Mob mob, EntityDataAccessor<?> key) {
         if (ISDEATH_DATA_MODULE_ID.equals(key)) {
             String synced = mob.getEntityData().get(ISDEATH_DATA_MODULE_ID);

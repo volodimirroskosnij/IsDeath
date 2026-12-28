@@ -307,8 +307,6 @@ class ModContractAndIntegrityTest {
 
         assertEquals((byte) 0, stubData.isdeath$getActionFlags());
         assertEquals(0, stubData.isdeath$getModuleInt());
-        assertFalse(stubData.isdeath$isModuleIdDataKey(null));
-        assertFalse(stubData.isdeath$isDimensionSyncDataKey(null));
         assertNull(stubData.isdeath$resolveActiveModule(null));
     }
 

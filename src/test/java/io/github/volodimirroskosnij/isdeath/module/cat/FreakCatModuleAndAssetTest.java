@@ -116,7 +116,6 @@ class FreakCatModuleAndAssetTest {
     @Test
     void mathConstantsHitboxScalesAndModuleStaticDefaultsAreConsistent() {
         assertEquals(2.8, FreakCatMath.TRIGGER_RANGE, 1e-6);
-        assertEquals(4.0, FreakCatMath.FLEE_MIN_RANGE, 1e-6);
         assertEquals(10.0, FreakCatMath.FLEE_MAX_RANGE, 1e-6);
         assertEquals(60, FreakCatMath.POST_SCENE_COOLDOWN_TICKS);
         assertEquals(10.0, FreakCatMath.VANILLA_CAT_MAX_HEALTH, 1e-6);

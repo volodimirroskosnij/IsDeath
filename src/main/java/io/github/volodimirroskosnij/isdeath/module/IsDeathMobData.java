@@ -59,20 +59,9 @@ public interface IsDeathMobData {
     default void isdeath$setModuleInt(int value) {
     }
 
-    default boolean isdeath$isModuleIdDataKey(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
-        return false;
-    }
-
-    default boolean isdeath$isDimensionSyncDataKey(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
-        return isdeath$isModuleIdDataKey(key);
-    }
-
     default void isdeath$onSyncedDataUpdated(
             net.minecraft.world.entity.Mob mob,
             net.minecraft.network.syncher.EntityDataAccessor<?> key
     ) {
-        if (isdeath$isDimensionSyncDataKey(key)) {
-            mob.refreshDimensions();
-        }
     }
 }

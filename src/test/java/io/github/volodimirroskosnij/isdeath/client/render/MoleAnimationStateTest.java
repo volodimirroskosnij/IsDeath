@@ -211,7 +211,6 @@ class MoleAnimationStateTest {
 
     @Test
     void deterministicUuidTextureSelectionCoversAllThreeVariantsEvenly() {
-        assertEquals(3, MoleRendererSupport.getTextureVariantCount());
         Map<ResourceLocation, Integer> counts = new HashMap<>();
         int total = 12_000;
         for (int i = 0; i < total; i++) {

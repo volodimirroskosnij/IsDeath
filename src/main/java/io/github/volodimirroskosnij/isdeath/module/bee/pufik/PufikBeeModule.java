@@ -84,10 +84,6 @@ public final class PufikBeeModule extends BeeModule {
                 && (data.isdeath$getActionFlags() & ACTION_FLAG_RIGHT_CHEST_OPEN) != 0;
     }
 
-    public static boolean isSideChestOpen(@Nullable Entity entity, PufikChestSide side) {
-        return side == PufikChestSide.LEFT ? isLeftChestOpen(entity) : isRightChestOpen(entity);
-    }
-
     public static int getLeftChestCount(@Nullable Entity entity) {
         if (entity instanceof Bee bee && isPufikBee(bee) && bee instanceof IsDeathMobData data) {
             return PufikCargoHelper.unpackLeftChests(data.isdeath$getModuleInt());

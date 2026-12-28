@@ -149,10 +149,6 @@ public final class MoleRendererSupport {
         return Mth.clamp(Mth.wrapDegrees(headPitch), -MAX_HEAD_PITCH_DEGREES, MAX_HEAD_PITCH_DEGREES);
     }
 
-    public static int getTextureVariantCount() {
-        return MOLE_TEXTURES.length;
-    }
-
     public static ResourceLocation getTextureForUuid(UUID uuid) {
         long hash = uuid.getMostSignificantBits() ^ uuid.getLeastSignificantBits();
         int index = Math.floorMod(hash, MOLE_TEXTURES.length);

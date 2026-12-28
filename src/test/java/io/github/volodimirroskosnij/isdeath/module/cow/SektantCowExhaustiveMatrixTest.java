@@ -107,19 +107,21 @@ class SektantCowExhaustiveMatrixTest {
         int[] entityIds = {-99, -12, -1, 0, 1, 2, 3, 5, 7, 11, 12, 17, 42, 1001};
         for (int id : entityIds) {
             tests.add(DynamicTest.dynamicTest("escort_id=" + id, () -> {
-                double[] prev = null;
+                double prevX = Double.NaN;
+                double prevZ = Double.NaN;
                 for (long tick = 0; tick <= 200; tick += 5) {
-                    double[] cur = SektantCowMath.computeEscortRingOffset(id, tick);
-                    assertEquals(2, cur.length);
-                    assertTrue(Double.isFinite(cur[0]) && Double.isFinite(cur[1]));
-                    double radius = Math.hypot(cur[0], cur[1]);
+                    double curX = SektantCowMath.computeEscortRingOffsetX(id, tick);
+                    double curZ = SektantCowMath.computeEscortRingOffsetZ(id, tick);
+                    assertTrue(Double.isFinite(curX) && Double.isFinite(curZ));
+                    double radius = Math.hypot(curX, curZ);
                     assertTrue(radius >= 3.19 && radius <= 5.21,
                             "Escort radius out of bounds: " + radius);
-                    if (prev != null) {
-                        double step = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+                    if (!Double.isNaN(prevX)) {
+                        double step = Math.hypot(curX - prevX, curZ - prevZ);
                         assertTrue(step < 0.5, "Escort orbit must move smoothly without jumps: step=" + step);
                     }
-                    prev = cur;
+                    prevX = curX;
+                    prevZ = curZ;
                 }
             }));
         }

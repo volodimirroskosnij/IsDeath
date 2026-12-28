@@ -13,14 +13,17 @@ flowchart TD
     Service --> Data["IsDeathMobData (NBT + SynchedEntityData)"]
 
     Data --> ServerMixins["Серверні Mixins (Mob, LivingEntity, Entity, Bee, Camel, LlamaSpit, ...)"]
-    ServerMixins --> ActiveModule["Активний MobModule (Mole / Kamikaze / Tiny / Pufik / Minigun / Surprise / Stubs)"]
+    ServerMixins --> ActiveModule["Активний MobModule (Mole / Kamikaze / Tiny / Pufik / Minigun / Surprise / FatSheep / Sektant / FreakCat / Stubs)"]
     ActiveModule --> Controllers["Контролери поведінки та RuntimeState"]
 
     Data -->|SynchedEntityData| ClientHooks["LivingEntityRendererMixin -> CustomMobRendererHook + scale"]
     ClientHooks --> MoleRender["ZombieRendererMixin -> MoleZombieGeoRenderer (GeckoLib 4)"]
     ClientHooks --> KamikazeRender["CamelRendererMixin -> KamikazeCamelGeoRenderer (GeckoLib 4)"]
     ClientHooks --> LlamaRender["LlamaRendererMixin -> MinigunLlama / SurpriseLlama GeoRenderers (GeckoLib 4)"]
-    ClientHooks --> BeeRender["BeeRendererMixin -> PufikSaddleLayer (BeeModel.bone)"]
+    ClientHooks --> SheepRender["SheepRendererMixin -> FatSheepGeoRenderer (3 стадії, GeckoLib 4)"]
+    ClientHooks --> CowRender["CowRendererMixin -> SacredCow / CowGuardian GeoRenderers (GeckoLib 4)"]
+    ClientHooks --> CatRender["CatRendererMixin -> FreakCatGeoRenderer + VictimRenderHelper (GeckoLib 4)"]
+    ClientHooks --> BeeRender["BeeRendererMixin -> PufikSaddleLayer + PufikCargoChestLayer"]
 ```
 
 ## 2. Ключові підсистеми
@@ -42,16 +45,19 @@ flowchart TD
 - **Верблюд — Камікадзе (`module/camel/kamikaze/`):** `KamikazeModule`, `KamikazeController`, `KamikazeExplosionHelper`, `KamikazeRuntimeState` — сон до виявлення гравця в радіусі 20 блоків, прямий або балістичний стрибок і підрив (`5× TNT` у сні / `10×` кристалів в активному стані).
 - **Бджоли (`module/bee/`):**
   - **Малютка (`tiny/`):** масштаб `0.35×`, 2 HP, прив'язка до вулика (до 25 особин, поповнення, бездомна зграя), уникнення рідин, пробиття імунітету нежиті до отрути, зараження сусідніх звичайних бджіл.
-  - **Пуфик (`pufik/`):** масштаб `4.0×`, 300 HP, мирний, приручення 1–10 квітами, 3D-польоти в сідлі з синхронізованим гойданням, ламання `#minecraft:leaves`, міграція зграями й втеча від Малюток.
+  - **Пуфик (`pufik/`):** масштаб `4.0×`, 300 HP, мирний, приручення 1–10 квітами, 3D-польоти в сідлі з синхронізованим гойданням, 4 бічні скрині (`PufikCargoHelper`, по 2 на сторону), ламання `#minecraft:leaves`, міграція зграями й втеча від Малюток.
 - **Лами (`module/llama/`):**
   - **Мініган (`minigun/`):** 100 HP (50 сердець), пасивний Resistance II без іконки ефекту, розкрутка + надшвидкі черги плювків, ламання міцності щита й броні, виснаження на 10 с після 100 пострілів (`fall_down` → `exhausted` → `stand_up`), заборона їзди верхи.
   - **Нежданчик (`surprise/`):** хаотичні плювки з випадковими ефектами зілля, 4 бокові колби самобафів (скидаються по одній раз на 10 с у бою, коли стоїть, зникають з 3D-моделі й поповнюються після використання всіх 4), заборона їзди верхи.
+- **Вівця — Жирич (`module/sheep/fat/`):** 20 HP на старті, швидке поїдання трави/грядок/листя/сіна, ріст моделі й хітбоксу через 3 стадії аж до `5×5` блоків із падінням швидкості до повної нерухомості й голодування, 4× урон від вогню, стрижка зменшує розмір із ризиком зламати ножиці.
+- **Корова — Сектант (`module/cow/sektant/`):** 1% Свята корова (вічний ефект «Тотем» `TotemBlessingEffect`, ходить по рідинах, тікає від гравців, роздає благословення в радіусі 10 блоків) + 99% Покровителі (10 сільських скінів, шукають Святу, оточують і захищають її, без дропу та розмноження).
+- **Кіт — Фріки (`module/cat/freak/`):** зовні звичайний мирний кіт, що тікає від мобів; при наближенні впритул запускає 5-фазну невразливу катсцену (`rise → approach → flip → rip → return_normal`), розриває жертву навпіл і повертається в звичайного кота.
 
 ### 2.4. Клієнтський конвейєр рендерингу (`src/client/`)
 Клієнт ізольовано в окремому source set (`loom.splitEnvironmentSourceSets()`):
-- **`CustomMobRendererHook`** + **`LivingEntityRendererMixin`** — єдина точка делегування GeckoLib-рендерерів (`ZombieRendererMixin`, `CamelRendererMixin`, `LlamaRendererMixin`) та масштабування моделі й тіні.
-- **GeckoLib 4 рендерери:** `MoleZombieGeoRenderer` (3 UUID-скіни, фонарик, кирка), `KamikazeCamelGeoRenderer` (glowmask очей), `MinigunLlamaGeoRenderer` (2 незалежні контролери `body` + `weapon`, glowmask), `SurpriseLlamaGeoRenderer` (3 незалежні контролери `move` + `action` + `flask`, рандомні кольори 7 колб).
-- **Пуфик:** `BeeRendererMixin` додає `PufikSaddleLayer`, прив'язаний до анімованої кістки `BeeModel.bone` через `BeeModelAccessor`.
+- **`CustomMobRendererHook`** + **`LivingEntityRendererMixin`** — єдина точка делегування GeckoLib-рендерерів (`ZombieRendererMixin`, `CamelRendererMixin`, `LlamaRendererMixin`, `SheepRendererMixin`, `CowRendererMixin`, `CatRendererMixin`) та масштабування моделі й тіні.
+- **GeckoLib 4 рендерери:** `MoleZombieGeoRenderer`, `KamikazeCamelGeoRenderer`, `MinigunLlamaGeoRenderer`, `SurpriseLlamaGeoRenderer`, `FatSheepGeoRenderer` (3 стадії + 16 кольорів/`jeb_`), `SacredCowGeoRenderer` + `CowGuardianGeoRenderer` (10 варіантів), `FreakCatGeoRenderer` + `FreakCatVictimRenderHelper`.
+- **Пуфик:** `BeeRendererMixin` додає `PufikSaddleLayer` та `PufikCargoChestLayer`, прив'язані до анімованої кістки `BeeModel.bone` через `BeeModelAccessor`.
 
 ## 3. Піраміда тестування
 

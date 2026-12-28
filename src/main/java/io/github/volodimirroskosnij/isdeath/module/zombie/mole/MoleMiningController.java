@@ -23,19 +23,12 @@ public final class MoleMiningController {
     public static final String NBT_BLOCKS_BROKEN = MoleBreakExecutor.NBT_BLOCKS_BROKEN;
     public static final String NBT_ALIVE_TICKS = MoleBreakExecutor.NBT_ALIVE_TICKS;
 
-    public static final double BASE_IRON_PICKAXE_SPEED = MoleBreakExecutor.BASE_IRON_PICKAXE_SPEED;
-    public static final double BLOCK_BONUS_PER_BREAK = MoleBreakExecutor.BLOCK_BONUS_PER_BREAK;
-    public static final double TIME_BONUS_PER_MINUTE = MoleBreakExecutor.TIME_BONUS_PER_MINUTE;
-    public static final int TICKS_PER_MINUTE = MoleBreakExecutor.TICKS_PER_MINUTE;
     public static final double MAX_SPEED_MULTIPLIER = MoleBreakExecutor.MAX_SPEED_MULTIPLIER;
-    public static final int MIN_BREAK_TICKS = MoleBreakExecutor.MIN_BREAK_TICKS;
     public static final float MAX_PROGRESS_PER_TICK = MoleBreakExecutor.MAX_PROGRESS_PER_TICK;
     public static final double JUMPLESS_PATH_PROBE_MAX_DIST = MolePathingController.JUMPLESS_PATH_PROBE_MAX_DIST;
     public static final double JUMPLESS_PATH_PROBE_MAX_DIST_SQR = MolePathingController.JUMPLESS_PATH_PROBE_MAX_DIST_SQR;
     public static final int WALL_SCAN_CACHE_TTL_TICKS = MolePathingController.WALL_SCAN_CACHE_TTL_TICKS;
     public static final long REPROBE_AFTER_BREAK_TICKS = MolePathingController.REPROBE_AFTER_BREAK_TICKS;
-
-    static final double CARVED_ASCENT_MIN_DELTA_Y = MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y;
 
     private static final int WANDER_OBSTRUCT_WINDOW_TICKS = 25;
 
@@ -136,10 +129,6 @@ public final class MoleMiningController {
     ) {
         return MoleTunnelPlanner.shouldKeepWallSeek(
                 deltaY, hasWallOrCarveAhead, hasRecentProgressOrBreak, withinGraceWindow);
-    }
-
-    public static List<BlockPos> buildHorizontal1x2Candidates(BlockPos mobPos, int stepX, int stepZ) {
-        return MoleTunnelPlanner.buildHorizontal1x2Candidates(mobPos, stepX, stepZ);
     }
 
     public static void flushStateToNbt(Mob mob, CompoundTag state) {
@@ -266,7 +255,7 @@ public final class MoleMiningController {
         Vec3 destVec = new Vec3(destX, destY, destZ);
 
         boolean targetOnIsolatedPillar = combatTarget != null
-                && deltaY >= CARVED_ASCENT_MIN_DELTA_Y
+                && deltaY >= MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y
                 && MolePillarHelper.isTargetStandingOnIsolatedPillar(level, mobPos.getY(), combatTarget);
 
         int wallSeekRange = combatTarget == null ? 3 : MoleNavigationHelper.MAX_WALL_SEEK_RANGE;
@@ -278,7 +267,7 @@ public final class MoleMiningController {
         runtime.lockedTunnelDir = primary;
 
         boolean isolatedPillarAhead = combatTarget != null
-                && deltaY >= CARVED_ASCENT_MIN_DELTA_Y
+                && deltaY >= MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y
                 && (MolePillarHelper.isIsolated1x1PillarAhead(
                                 level, mobPos.offset(primary.getStepX(), 1, primary.getStepZ()), combatTarget)
                         || MolePillarHelper.isIsolated1x1PillarAhead(
@@ -290,7 +279,7 @@ public final class MoleMiningController {
         boolean preferWalkFirst = combatTarget != null
                 && runtime.wallSeekDir == null
                 && !isolatedPillarAhead
-                && deltaY < CARVED_ASCENT_MIN_DELTA_Y
+                && deltaY < MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y
                 && !mob.horizontalCollision;
         boolean[] probedThisTick = new boolean[1];
         boolean hasJumplessPath = preferWalkFirst
@@ -320,7 +309,7 @@ public final class MoleMiningController {
         if (targetBlock == null && !hasJumplessPath && !readyCarvedClimbAhead
                 && runtime.wallSeekDir == null
                 && !targetOnIsolatedPillar
-                && deltaY >= CARVED_ASCENT_MIN_DELTA_Y) {
+                && deltaY >= MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y) {
             boolean chasmBlocked = combatTarget != null && MoleTunnelPlanner.isOpenChasmAhead(level, mobPos, primary);
             if (horizDistSqr <= wallSeekMaxStartDistSqr || chasmBlocked) {
                 int directWallDist = (combatTarget != null && horizDistSqr > 4.0)

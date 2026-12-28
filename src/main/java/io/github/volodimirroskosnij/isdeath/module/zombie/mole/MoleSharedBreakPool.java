@@ -76,7 +76,7 @@ public final class MoleSharedBreakPool {
     }
 
     public static boolean isReadyToBreak(float totalProgress, long elapsedTicks) {
-        return totalProgress >= 1.0f && elapsedTicks >= MoleMiningController.MIN_BREAK_TICKS - 1L;
+        return totalProgress >= 1.0f && elapsedTicks >= MoleBreakExecutor.MIN_BREAK_TICKS - 1L;
     }
 
     public static void markCarvedUpStep(ServerLevel level, BlockPos stepPos) {

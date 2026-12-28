@@ -44,7 +44,7 @@ final class MolePathingController {
                 return true;
             }
         }
-        if (target.getY() - mob.getY() >= MoleMiningController.CARVED_ASCENT_MIN_DELTA_Y || mob.horizontalCollision) {
+        if (target.getY() - mob.getY() >= MoleTunnelPlanner.CARVED_ASCENT_MIN_DELTA_Y || mob.horizontalCollision) {
             return true;
         }
         Path current = mob.getNavigation().getPath();

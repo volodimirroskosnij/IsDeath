@@ -84,8 +84,37 @@ public final class FatSheepRendererSupport {
     }
 
     /**
-     * Computes RGB wool tint multipliers in {@code [0, 1]} matching vanilla Minecraft's 16 sheep dye colors
-     * and smooth {@code jeb_} rainbow cycling.
+     * Writes RGB wool tint multipliers in {@code [0, 1]} into {@code outRgb} (zero allocation) matching
+     * vanilla Minecraft's 16 sheep dye colors and smooth {@code jeb_} rainbow cycling.
+     */
+    public static void fillWoolRgb(
+            @Nullable DyeColor color,
+            boolean jebRainbow,
+            int entityId,
+            int tickCount,
+            float partialTick,
+            float[] outRgb
+    ) {
+        if (jebRainbow) {
+            int n = Math.floorDiv(tickCount, 25) + entityId;
+            int count = DyeColor.values().length;
+            float frac = ((tickCount % 25) + partialTick) / 25.0f;
+            float[] a = Sheep.getColorArray(DyeColor.byId(Math.floorMod(n, count)));
+            float[] b = Sheep.getColorArray(DyeColor.byId(Math.floorMod(n + 1, count)));
+            outRgb[0] = a[0] * (1.0f - frac) + b[0] * frac;
+            outRgb[1] = a[1] * (1.0f - frac) + b[1] * frac;
+            outRgb[2] = a[2] * (1.0f - frac) + b[2] * frac;
+            return;
+        }
+        DyeColor safeColor = color != null ? color : DyeColor.WHITE;
+        float[] rgb = Sheep.getColorArray(safeColor);
+        outRgb[0] = rgb[0];
+        outRgb[1] = rgb[1];
+        outRgb[2] = rgb[2];
+    }
+
+    /**
+     * Convenience wrapper allocating a 3-element RGB array for {@link #fillWoolRgb}.
      */
     public static float[] computeWoolRgb(
             @Nullable DyeColor color,
@@ -94,22 +123,8 @@ public final class FatSheepRendererSupport {
             int tickCount,
             float partialTick
     ) {
-        if (jebRainbow) {
-            int n = Math.floorDiv(tickCount, 25) + entityId;
-            int count = DyeColor.values().length;
-            int idxA = Math.floorMod(n, count);
-            int idxB = Math.floorMod(n + 1, count);
-            float frac = ((tickCount % 25) + partialTick) / 25.0f;
-            float[] a = Sheep.getColorArray(DyeColor.byId(idxA));
-            float[] b = Sheep.getColorArray(DyeColor.byId(idxB));
-            return new float[]{
-                    a[0] * (1.0f - frac) + b[0] * frac,
-                    a[1] * (1.0f - frac) + b[1] * frac,
-                    a[2] * (1.0f - frac) + b[2] * frac
-            };
-        }
-        DyeColor safeColor = color != null ? color : DyeColor.WHITE;
-        float[] rgb = Sheep.getColorArray(safeColor);
-        return new float[]{rgb[0], rgb[1], rgb[2]};
+        float[] out = new float[3];
+        fillWoolRgb(color, jebRainbow, entityId, tickCount, partialTick, out);
+        return out;
     }
 }

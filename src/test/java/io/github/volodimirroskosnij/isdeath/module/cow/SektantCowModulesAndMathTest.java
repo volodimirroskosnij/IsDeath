@@ -73,24 +73,23 @@ class SektantCowModulesAndMathTest {
         double maxZ = Double.NEGATIVE_INFINITY;
 
         for (int id = 0; id < 12; id++) {
-            double[] off = SektantCowMath.computeEscortRingOffset(id, 0L);
-            assertEquals(off[0], SektantCowMath.computeEscortRingOffsetX(id, 0L), 1e-9);
-            assertEquals(off[1], SektantCowMath.computeEscortRingOffsetZ(id, 0L), 1e-9);
-            double dist = Math.hypot(off[0], off[1]);
+            double offX = SektantCowMath.computeEscortRingOffsetX(id, 0L);
+            double offZ = SektantCowMath.computeEscortRingOffsetZ(id, 0L);
+            double dist = Math.hypot(offX, offZ);
             assertTrue(dist >= 3.19 && dist <= 5.21,
                     "Escort ring radius out of [3.2, 5.2] for id=" + id + ": " + dist);
-            minX = Math.min(minX, off[0]);
-            maxX = Math.max(maxX, off[0]);
-            minZ = Math.min(minZ, off[1]);
-            maxZ = Math.max(maxZ, off[1]);
+            minX = Math.min(minX, offX);
+            maxX = Math.max(maxX, offX);
+            minZ = Math.min(minZ, offZ);
+            maxZ = Math.max(maxZ, offZ);
         }
         assertTrue(minX < -2.5 && maxX > 2.5 && minZ < -2.5 && maxZ > 2.5,
                 "Escort ring must surround Sacred Cow on all 4 cardinal sides");
 
         // Orbit advances smoothly over ticks
-        double[] t0 = SektantCowMath.computeEscortRingOffset(1, 0L);
-        double[] t50 = SektantCowMath.computeEscortRingOffset(1, 50L);
-        assertNotEquals(t0[0], t50[0], 1e-3);
+        double t0x = SektantCowMath.computeEscortRingOffsetX(1, 0L);
+        double t50x = SektantCowMath.computeEscortRingOffsetX(1, 50L);
+        assertNotEquals(t0x, t50x, 1e-3);
     }
 
     @Test

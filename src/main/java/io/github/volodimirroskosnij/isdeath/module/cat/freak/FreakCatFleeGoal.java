@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Skittish flee AI for disguised {@link FreakCatModule}: flees from any nearby living entity
- * at {@code 4..10} blocks while disguised, immediately yielding if the cutscene triggers.
+ * within {@value FreakCatMath#FLEE_MAX_RANGE} blocks while disguised, immediately yielding if the cutscene triggers.
  */
 public final class FreakCatFleeGoal extends Goal {
 

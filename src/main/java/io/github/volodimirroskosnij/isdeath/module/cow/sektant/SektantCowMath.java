@@ -44,7 +44,6 @@ public final class SektantCowMath {
     public static final double GUARDIAN_ESCORT_LEASH_RADIUS = 22.0;
     public static final double GUARDIAN_ESCORT_LEASH_RADIUS_SQR =
             GUARDIAN_ESCORT_LEASH_RADIUS * GUARDIAN_ESCORT_LEASH_RADIUS;
-    public static final double GUARDIAN_ATTACK_SCAN_RADIUS = 16.0;
     public static final double GUARDIAN_CONVERSION_SEEK_RADIUS = 12.0;
     public static final double GUARDIAN_CONVERSION_SEEK_RADIUS_SQR =
             GUARDIAN_CONVERSION_SEEK_RADIUS * GUARDIAN_CONVERSION_SEEK_RADIUS;
@@ -121,15 +120,5 @@ public final class SektantCowMath {
      */
     public static double computeEscortRingOffsetZ(int guardianEntityId, long gameTime) {
         return Math.sin(computeEscortAngle(guardianEntityId, gameTime)) * computeEscortRadius(guardianEntityId);
-    }
-
-    /**
-     * Computes a gently orbiting escort ring offset {@code [dx, dz]} around the Sacred Cow so a crowd
-     * of Guardians naturally surrounds her from all directions instead of stacking on one point.
-     */
-    public static double[] computeEscortRingOffset(int guardianEntityId, long gameTime) {
-        double angle = computeEscortAngle(guardianEntityId, gameTime);
-        double radius = computeEscortRadius(guardianEntityId);
-        return new double[]{Math.cos(angle) * radius, Math.sin(angle) * radius};
     }
 }

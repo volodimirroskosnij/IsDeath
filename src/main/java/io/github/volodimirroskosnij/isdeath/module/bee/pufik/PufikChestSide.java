@@ -26,8 +26,4 @@ public enum PufikChestSide {
     public String getTitleKey(int chestCount) {
         return chestCount >= 2 ? "container.chestDouble" : "container.chest";
     }
-
-    public PufikChestSide opposite() {
-        return this == LEFT ? RIGHT : LEFT;
-    }
 }
