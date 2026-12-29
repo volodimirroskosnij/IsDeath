@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -75,6 +76,19 @@ public final class MoleTargetGoal extends TargetGoal {
         return entity instanceof AbstractVillager
                 || entity instanceof IronGolem
                 || entity instanceof Turtle;
+    }
+
+    public static synchronized void onServerStopping(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            ArrayList<Mob> removed = TRACKED_TARGETS_BY_LEVEL.remove(level);
+            if (removed != null) {
+                totalTrackedTargets = Math.max(0, totalTrackedTargets - removed.size());
+                removed.clear();
+            }
+        }
+        if (TRACKED_TARGETS_BY_LEVEL.isEmpty()) {
+            totalTrackedTargets = 0;
+        }
     }
 
     public static synchronized void trackNonPlayerTarget(ServerLevel level, Mob mob) {

@@ -18,6 +18,9 @@
   "entrypoints": {
     "main": [
       "io.github.volodimirroskosnij.isdeath.IsDeath"
+    ],
+    "client": [
+      "io.github.volodimirroskosnij.isdeath.client.IsDeathClient"
     ]
   },
   "mixins": [

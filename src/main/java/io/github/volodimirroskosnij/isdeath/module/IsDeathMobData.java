@@ -1,5 +1,6 @@
 package io.github.volodimirroskosnij.isdeath.module;
 
+import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -62,6 +63,57 @@ public interface IsDeathMobData {
     default void isdeath$onSyncedDataUpdated(
             net.minecraft.world.entity.Mob mob,
             net.minecraft.network.syncher.EntityDataAccessor<?> key
+    ) {
+    }
+
+    default boolean isdeath$isPhantom() {
+        return false;
+    }
+
+    @Nullable
+    default UUID isdeath$getPhantomOwner() {
+        return null;
+    }
+
+    default void isdeath$setPhantomOwner(@Nullable UUID ownerUuid) {
+    }
+
+    /**
+     * Returns the module ID responsible for this mob's 3D model, texture, scale, and hitbox.
+     * Equals {@link #isdeath$getModuleId()} for normal mobs, and returns the preserved visual
+     * disguise module ID (or {@code null} for plain vanilla phantoms) for phantom illusions.
+     */
+    @Nullable
+    default String isdeath$getVisualModuleId() {
+        return isdeath$getModuleId();
+    }
+
+    /**
+     * Attaches a pure visual-and-hitbox module disguise to a phantom mob (synced to clients via
+     * existing {@code SynchedEntityData} fields while keeping the active server module {@code null}).
+     */
+    default void isdeath$setPhantomVisualDisguise(
+            @Nullable String visualModuleId,
+            int visualInt,
+            byte visualFlags
+    ) {
+    }
+
+    @Nullable
+    default MobModule isdeath$resolveVisualModule(net.minecraft.world.entity.Mob mob) {
+        return isdeath$resolveActiveModule(mob);
+    }
+
+    /**
+     * Applies an authoritative S2C {@code isdeath:mob_sync} snapshot on the client, updating
+     * visual module ID, phantom flag, integer payload, action flags, dimensions, and client trackers.
+     */
+    default void isdeath$applyNetworkSync(
+            net.minecraft.world.entity.Mob mob,
+            String visualModuleId,
+            boolean phantom,
+            int moduleInt,
+            byte actionFlags
     ) {
     }
 }

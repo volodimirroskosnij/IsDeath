@@ -58,8 +58,8 @@ public abstract class SheepRendererMixin implements CustomMobRendererHook {
         if (!(entity instanceof Sheep sheep)) {
             return false;
         }
-        MobModule active = ModuleRegistry.getActiveModule(sheep);
-        if (!(active instanceof FatSheepModule)) {
+        MobModule visual = ModuleRegistry.getVisualModule(sheep);
+        if (!(visual instanceof FatSheepModule)) {
             return false;
         }
         int stage = FatSheepGrowthMath.resolveStage(FatSheepController.getSyncedEatCount(sheep));

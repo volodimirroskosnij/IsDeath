@@ -5,6 +5,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepController;
+import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepFoodHelper;
 import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepGrowthMath;
 import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepModule;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
@@ -354,12 +355,10 @@ public final class SheepSimulationGameTest {
             };
 
             ServerPlayer player = bot.asServerPlayer();
-            // Dye sheep CYAN via real Player.interactOn (triggers mob.interact PASS -> DyeItem.interactLivingEntity!)
+            // 1. Dye sheep CYAN via real Player.interactOn and verify regular (non-jeb_) shear drops CYAN_WOOL
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CYAN_DYE));
             player.interactOn(sheep, InteractionHand.MAIN_HAND);
-            sheep.setCustomName(Component.literal("jeb_"));
 
-            // Grow across all 3 stages -> color & jeb_ name must stay intact
             FatSheepController.setEatCountForTests(sheep, 65, 90.0);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHEARS));
             player.interactOn(sheep, InteractionHand.MAIN_HAND);
@@ -368,11 +367,34 @@ public final class SheepSimulationGameTest {
                     ItemEntity.class, new AABB(base).inflate(10.0), e -> e.getItem().is(Items.CYAN_WOOL));
 
             IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    sheep.getColor() == DyeColor.CYAN && !cyanWool.isEmpty(),
+                    "Expected CYAN dyed non-jeb_ sheep to drop CYAN_WOOL on shear",
+                    doCleanup);
+            for (ItemEntity item : cyanWool) {
+                item.discard();
+            }
+
+            // 2. Name sheep "jeb_" -> underlying CYAN dye & jeb_ name persist, and shearing drops live rainbow wool!
+            sheep.setCustomName(Component.literal("jeb_"));
+            int targetTick = 0;
+            while (FatSheepController.resolveJebRainbowColor(sheep.getId(), targetTick) == DyeColor.CYAN) {
+                targetTick += 25;
+            }
+            sheep.tickCount = targetTick;
+            DyeColor liveRainbow = FatSheepController.resolveJebRainbowColor(sheep.getId(), sheep.tickCount);
+            player.interactOn(sheep, InteractionHand.MAIN_HAND);
+
+            List<ItemEntity> rainbowWool = level.getEntitiesOfClass(
+                    ItemEntity.class,
+                    new AABB(base).inflate(10.0),
+                    e -> e.getItem().is(FatSheepFoodHelper.getWoolItem(liveRainbow))
+            );
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
                     sheep.getColor() == DyeColor.CYAN
                             && sheep.hasCustomName()
                             && "jeb_".equals(sheep.getName().getString())
-                            && !cyanWool.isEmpty(),
-                    "Expected CYAN dye + jeb_ name preserved and CYAN_WOOL dropped on shear",
+                            && !rainbowWool.isEmpty(),
+                    "Expected CYAN dye + jeb_ name preserved and live rainbow wool (" + liveRainbow + ") dropped",
                     doCleanup);
 
             doCleanup.run();

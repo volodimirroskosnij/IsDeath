@@ -1,6 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.module.cat.freak;
 
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
 import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -11,12 +12,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Cat;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -56,11 +62,15 @@ public final class FreakCatController {
         return id != null && id == cat.getId();
     }
 
+    public static boolean isAnyDeliveringRipKill() {
+        return DELIVERING_RIP_KILL_CAT_ID.get() != null;
+    }
+
     public static boolean isValidVictim(Cat cat, @Nullable LivingEntity candidate) {
         if (candidate == null || candidate == cat || !candidate.isAlive() || candidate.isRemoved()) {
             return false;
         }
-        if (candidate instanceof ArmorStand) {
+        if (candidate instanceof ArmorStand || candidate instanceof EnderDragon || candidate.isInvulnerable()) {
             return false;
         }
         if (candidate instanceof Player player && (player.isCreative() || player.isSpectator())) {
@@ -75,7 +85,86 @@ public final class FreakCatController {
         if (SilenceCreeperModule.isSilenceCreeper(candidate)) {
             return false;
         }
+        if (PhantomChickenManager.isPhantom(candidate)) {
+            return false;
+        }
         return true;
+    }
+
+    /**
+     * Intercepts lethal damage from any valid living killer (melee, arrows, tridents, mob attacks, etc.)
+     * so the dying Freak Cat leaps/unfolds in a final invulnerable revenge cutscene, rips its killer in
+     * half, and then finally collapses dead. Void, {@code /kill}, Creative/Spectator, and environmental
+     * deaths bypass revenge and kill the cat normally.
+     */
+    public static boolean tryInterceptDeathForRevenge(Cat cat, @Nullable DamageSource source) {
+        if (!(cat.level() instanceof ServerLevel level)
+                || source == null
+                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        FreakCatRuntimeState runtime = getOrCreateRuntimeState(cat);
+        if (runtime.revengeDeathTriggered || runtime.phase != FreakCatPhase.DISGUISED) {
+            return false;
+        }
+        LivingEntity killer = resolveLivingKiller(source);
+        if (!isValidVictim(cat, killer)) {
+            return false;
+        }
+
+        runtime.revengeDeathTriggered = true;
+        runtime.dieAfterCutscene = true;
+        runtime.pendingDeathSource = source;
+        cat.setHealth(1.0f);
+        cat.clearFire();
+
+        // If killed from afar (e.g. bow/crossbow/trident), lunge right in front of the killer!
+        if (cat.distanceToSqr(killer) > FreakCatMath.TRIGGER_RANGE * FreakCatMath.TRIGGER_RANGE) {
+            Vec3 lungeSpot = findRevengeTeleportSpot(level, killer);
+            cat.teleportTo(lungeSpot.x, lungeSpot.y, lungeSpot.z);
+        }
+
+        startCutscene(level, cat, runtime, killer);
+        return true;
+    }
+
+    @Nullable
+    private static LivingEntity resolveLivingKiller(DamageSource source) {
+        Entity primary = source.getEntity();
+        if (primary instanceof LivingEntity living) {
+            return living;
+        }
+        Entity direct = source.getDirectEntity();
+        if (direct instanceof LivingEntity living) {
+            return living;
+        }
+        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof LivingEntity owner) {
+            return owner;
+        }
+        return null;
+    }
+
+    private static Vec3 findRevengeTeleportSpot(ServerLevel level, LivingEntity killer) {
+        double baseAngle = Math.toRadians(killer.getYRot()) + Math.PI * 0.5;
+        double[] angleOffsets = {
+                0.0, Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5,
+                Math.PI * 0.75, -Math.PI * 0.75, Math.PI
+        };
+        double[] distances = {2.2, 1.4};
+        for (double dist : distances) {
+            for (double off : angleOffsets) {
+                double angle = baseAngle + off;
+                Vec3 candidate = new Vec3(
+                        killer.getX() + Math.cos(angle) * dist,
+                        killer.getY(),
+                        killer.getZ() + Math.sin(angle) * dist
+                );
+                if (isPassableStep(level, candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        return killer.position();
     }
 
     public static void onAttach(Cat cat, CompoundTag state, boolean initialSpawn) {
@@ -116,9 +205,6 @@ public final class FreakCatController {
             runtime.cooldownTicks--;
             return;
         }
-        if (Math.floorMod(cat.tickCount + cat.getId(), 2) != 0) {
-            return;
-        }
 
         LivingEntity target = findNearestTriggerVictim(level, cat);
         if (target != null) {
@@ -128,18 +214,23 @@ public final class FreakCatController {
 
     @Nullable
     public static LivingEntity findNearestTriggerVictim(ServerLevel level, Cat cat) {
-        double maxDistSqr = FreakCatMath.TRIGGER_RANGE * FreakCatMath.TRIGGER_RANGE;
-        AABB searchBox = cat.getBoundingBox().inflate(FreakCatMath.TRIGGER_RANGE);
+        AABB searchBox = cat.getBoundingBox().inflate(FreakCatMath.TRIGGER_RANGE + 1.0);
         List<LivingEntity> candidates = level.getEntitiesOfClass(
                 LivingEntity.class,
                 searchBox,
-                entity -> isValidVictim(cat, entity) && entity.distanceToSqr(cat) <= maxDistSqr
+                entity -> {
+                    if (!isValidVictim(cat, entity)) {
+                        return false;
+                    }
+                    double effectiveReach = FreakCatMath.TRIGGER_RANGE + entity.getBbWidth() * 0.5;
+                    return entity.distanceToSqr(cat) <= effectiveReach * effectiveReach;
+                }
         );
         LivingEntity best = null;
-        double bestDistSqr = maxDistSqr;
+        double bestDistSqr = Double.POSITIVE_INFINITY;
         for (LivingEntity candidate : candidates) {
             double distSqr = candidate.distanceToSqr(cat);
-            if (distSqr <= bestDistSqr) {
+            if (distSqr < bestDistSqr) {
                 bestDistSqr = distSqr;
                 best = candidate;
             }
@@ -213,7 +304,11 @@ public final class FreakCatController {
         LivingEntity victim = resolveActiveVictim(level, runtime);
         if (!runtime.killExecuted && (victim == null || !victim.isAlive() || victim.isRemoved())) {
             releaseVictim(cat, runtime);
-            transitionToReturning(cat, runtime);
+            if (runtime.dieAfterCutscene) {
+                finalizeRevengeDeath(level, cat, runtime);
+            } else {
+                transitionToReturning(cat, runtime);
+            }
             return;
         }
 
@@ -370,8 +465,32 @@ public final class FreakCatController {
                     SoundEvents.CAT_HISS, SoundSource.HOSTILE, 1.25f, 0.42f);
         } else if (runtime.phase == FreakCatPhase.RIPPING) {
             releaseVictim(cat, runtime);
-            transitionToReturning(cat, runtime);
+            if (runtime.dieAfterCutscene) {
+                finalizeRevengeDeath(level, cat, runtime);
+            } else {
+                transitionToReturning(cat, runtime);
+            }
         }
+    }
+
+    private static void finalizeRevengeDeath(ServerLevel level, Cat cat, FreakCatRuntimeState runtime) {
+        releaseVictim(cat, runtime);
+        runtime.phase = FreakCatPhase.DISGUISED;
+        runtime.phaseTicks = 0;
+        runtime.dieAfterCutscene = false;
+        DamageSource deathSource = runtime.pendingDeathSource != null
+                ? runtime.pendingDeathSource
+                : level.damageSources().generic();
+        runtime.pendingDeathSource = null;
+        runtime.anchorPos = null;
+        runtime.catStartPos = null;
+        runtime.grabStandPos = null;
+        runtime.victimStartPos = null;
+        syncState(cat, runtime);
+        cat.refreshDimensions();
+        cat.setHealth(0.0f);
+        cat.die(deathSource);
+        level.broadcastEntityEvent(cat, (byte) 3);
     }
 
     private static void transitionToReturning(Cat cat, FreakCatRuntimeState runtime) {

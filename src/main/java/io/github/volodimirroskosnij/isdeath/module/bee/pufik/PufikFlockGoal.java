@@ -2,6 +2,7 @@ package io.github.volodimirroskosnij.isdeath.module.bee.pufik;
 
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
+import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinySwarmHiveManager;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -93,7 +94,8 @@ public final class PufikFlockGoal extends Goal {
                 }
                 PufikRuntimeState mateRt = PufikBeeController.ensureFlockStateLoaded(
                         mate, mateData.isdeath$getModuleState());
-                if (mateRt.meadowRest && mateRt.meadowPos != null) {
+                if (mateRt.meadowRest && mateRt.meadowPos != null
+                        && !TinySwarmHiveManager.hasTinyBeesNear(level, mateRt.meadowPos, 24.0)) {
                     int remaining = Math.max(
                             PufikBeeController.MIN_MEADOW_REST_TICKS / 2,
                             mateRt.meadowRestTicks
@@ -108,7 +110,7 @@ public final class PufikFlockGoal extends Goal {
         if (rt.meadowCooldownTicks <= 0
                 && Math.floorMod(this.bee.tickCount + this.bee.getId(), MEADOW_SCAN_INTERVAL_TICKS) == 0) {
             BlockPos meadow = findFlowerMeadowBelow(level, this.bee.getBlockX(), this.bee.getBlockZ());
-            if (meadow != null) {
+            if (meadow != null && !TinySwarmHiveManager.hasTinyBeesNear(level, meadow, 24.0)) {
                 int restTicks = PufikBeeController.MIN_MEADOW_REST_TICKS
                         + this.bee.getRandom().nextInt(
                                 PufikBeeController.MAX_MEADOW_REST_TICKS
@@ -206,9 +208,13 @@ public final class PufikFlockGoal extends Goal {
 
     private void tickMeadowRest(ServerLevel level, CompoundTag state, PufikRuntimeState rt) {
         rt.meadowRestTicks--;
-        if (rt.meadowRestTicks <= 0) {
+        boolean infested = rt.meadowPos != null
+                && Math.floorMod(this.bee.tickCount + this.bee.getId(), 20) == 0
+                && TinySwarmHiveManager.hasTinyBeesNear(level, rt.meadowPos, 20.0);
+        if (rt.meadowRestTicks <= 0 || infested) {
             rt.meadowRest = false;
             rt.meadowPos = null;
+            rt.meadowRestTicks = 0;
             rt.meadowCooldownTicks = MEADOW_LEAVE_COOLDOWN_TICKS;
             double newAngle = this.bee.getRandom().nextDouble() * Math.PI * 2.0;
             rt.migrationDirX = Math.cos(newAngle);

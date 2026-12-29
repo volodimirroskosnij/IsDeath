@@ -8,9 +8,11 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.Nullable;
@@ -75,6 +77,13 @@ public final class MoleSharedBreakPool {
     private MoleSharedBreakPool() {
     }
 
+    public static void onServerStopping(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            POOLS.remove(level);
+            CARVED_STEPS.remove(level);
+        }
+    }
+
     public static boolean isReadyToBreak(float totalProgress, long elapsedTicks) {
         return totalProgress >= 1.0f && elapsedTicks >= MoleBreakExecutor.MIN_BREAK_TICKS - 1L;
     }
@@ -133,12 +142,16 @@ public final class MoleSharedBreakPool {
             if (entry.lastCrackStage >= 0) {
                 level.destroyBlockProgress(entry.primaryMobId, pos, -1);
             }
-            if (playerNearby) {
-                return level.destroyBlock(pos, false, mob) ? BreakOutcome.BROKEN : BreakOutcome.CANCELLED;
-            }
             BlockState current = level.getBlockState(pos);
             if (current.isAir()) {
                 return BreakOutcome.CANCELLED;
+            }
+            // Never delete a player's Shulker Box and its 27 slots of contents: drop it intact instead
+            if (current.getBlock() instanceof ShulkerBoxBlock) {
+                return level.destroyBlock(pos, true, mob) ? BreakOutcome.BROKEN : BreakOutcome.CANCELLED;
+            }
+            if (playerNearby) {
+                return level.destroyBlock(pos, false, mob) ? BreakOutcome.BROKEN : BreakOutcome.CANCELLED;
             }
             if (level.removeBlock(pos, false)) {
                 level.gameEvent(mob, GameEvent.BLOCK_DESTROY, pos);

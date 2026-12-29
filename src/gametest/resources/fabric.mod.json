@@ -7,6 +7,8 @@
   "entrypoints": {
     "fabric-gametest": [
       "io.github.volodimirroskosnij.isdeath.gametest.core.CorePlatformAndCrossMobGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.core.FullModulesSimulationGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.core.MultiplayerBugfixesGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.bee.BeeModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.bee.TinyBeeEcologyGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.bee.PufikBeeSimulationGameTest",
@@ -18,6 +20,9 @@
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeEdgeSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.camel.kamikaze.KamikazeStressGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cat.CatModuleGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.chicken.MagnetChickenGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.chicken.PhantomChickenGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.chicken.PhantomChickenStressGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowStressGameTest",

@@ -600,7 +600,7 @@ public final class LlamaModuleGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "llama_minigun_gear_shred", timeoutTicks = 80)
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "llama_minigun_gear_shred", timeoutTicks = 100)
     public void minigunSpitShredsRaisedShieldAndWornArmorWithoutDamagingHeldWeapon(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -640,46 +640,65 @@ public final class LlamaModuleGameTest {
         player.setItemSlot(EquipmentSlot.MAINHAND, sword);
         player.setItemSlot(EquipmentSlot.OFFHAND, shield);
 
-        // Face Minigun Llama (-X direction -> yaw +90 deg) and raise offhand shield for 6 ticks (doTick advances useItem)
-        player.setYRot(90.0f);
-        player.setYHeadRot(90.0f);
-        player.startUsingItem(InteractionHand.OFF_HAND);
-        for (int i = 0; i < 6; i++) {
-            player.doTick();
-        }
-        boolean blocking = player.isBlocking();
+        // During 60-tick login spawnInvulnerableTime, unblocked spit must NOT damage armor when hurt() fails
+        LlamaSpit protectedSpit = MinigunLlamaController.fireMinigunSpit(level, minigun, player, 0);
+        MinigunLlamaController.handleSpitImpact(minigun, protectedSpit, player);
+        boolean armorSafeDuringSpawnProtection = helmet.getDamageValue() == 0
+                && chest.getDamageValue() == 0
+                && legs.getDamageValue() == 0
+                && boots.getDamageValue() == 0;
 
-        // Hit #1 while blocking -> shield MUST lose durability (vanilla ignores dmg < 3.0!), HP untouched
-        float hpBeforeBlock = player.getHealth();
-        LlamaSpit blockedSpit = MinigunLlamaController.fireMinigunSpit(level, minigun, player, 0);
-        blockedSpit.setPos(base.getX() + 2.0, base.getY() + 1.0, base.getZ() + 0.5);
-        MinigunLlamaController.handleSpitImpact(minigun, blockedSpit, player);
-        int shieldDmgAfterBlock = shield.getDamageValue();
-        float hpAfterBlock = player.getHealth();
+        final int[] ticks = new int[1];
+        helper.onEachTick(() -> {
+            ticks[0]++;
+            if (ticks[0] < 65) {
+                return;
+            }
+            // Past ServerPlayer's 60-tick login spawnInvulnerableTime: face Minigun Llama (-X -> yaw +90 deg)
+            player.setPos(base.getX() + 3.5, base.getY(), base.getZ() + 0.5);
+            player.setYRot(90.0f);
+            player.setYHeadRot(90.0f);
+            player.startUsingItem(InteractionHand.OFF_HAND);
+            for (int i = 0; i < 6; i++) {
+                player.doTick();
+            }
+            boolean blocking = player.isBlocking();
 
-        // Drop shield -> Hit #2 hits body -> ALL 4 armor pieces lose durability, sword in hand stays 0 damage!
-        player.stopUsingItem();
-        LlamaSpit bodySpit = MinigunLlamaController.fireMinigunSpit(level, minigun, player, 1);
-        MinigunLlamaController.handleSpitImpact(minigun, bodySpit, player);
+            // Hit #1 while blocking -> shield MUST lose durability (vanilla ignores dmg < 3.0!), HP untouched
+            float hpBeforeBlock = player.getHealth();
+            LlamaSpit blockedSpit = MinigunLlamaController.fireMinigunSpit(level, minigun, player, 1);
+            blockedSpit.setPos(base.getX() + 2.0, base.getY() + 1.0, base.getZ() + 0.5);
+            MinigunLlamaController.handleSpitImpact(minigun, blockedSpit, player);
+            int shieldDmgAfterBlock = shield.getDamageValue();
+            float hpAfterBlock = player.getHealth();
 
-        IsDeathTestHelper.assertTrueWithCleanup(helper,
-                blocking
-                        && shieldDmgAfterBlock >= MinigunLlamaController.SHIELD_DURABILITY_DAMAGE
-                        && Math.abs(hpAfterBlock - hpBeforeBlock) < 1e-4f
-                        && helmet.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
-                        && chest.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
-                        && legs.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
-                        && boots.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
-                        && sword.getDamageValue() == 0,
-                "Expected raised shield & all 4 armor slots shredded without touching held weapon: blocking="
-                        + blocking + " using=" + player.isUsingItem() + " shieldDmg=" + shieldDmgAfterBlock
-                        + " armor=[" + helmet.getDamageValue() + "," + chest.getDamageValue() + ","
-                        + legs.getDamageValue() + "," + boots.getDamageValue() + "]"
-                        + " swordDmg=" + sword.getDamageValue(),
-                doCleanup);
+            // Drop shield -> Hit #2 hits body -> HP drops, ALL 4 armor pieces lose durability, held sword untouched
+            player.stopUsingItem();
+            LlamaSpit bodySpit = MinigunLlamaController.fireMinigunSpit(level, minigun, player, 2);
+            MinigunLlamaController.handleSpitImpact(minigun, bodySpit, player);
 
-        doCleanup.run();
-        helper.succeed();
+            IsDeathTestHelper.assertTrueWithCleanup(helper,
+                    armorSafeDuringSpawnProtection
+                            && blocking
+                            && shieldDmgAfterBlock >= MinigunLlamaController.SHIELD_DURABILITY_DAMAGE
+                            && Math.abs(hpAfterBlock - hpBeforeBlock) < 1e-4f
+                            && player.getHealth() < hpAfterBlock
+                            && helmet.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
+                            && chest.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
+                            && legs.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
+                            && boots.getDamageValue() >= MinigunLlamaController.ARMOR_EXTRA_DURABILITY_DAMAGE
+                            && sword.getDamageValue() == 0,
+                    "Expected raised shield & all 4 armor slots shredded without touching held weapon: spawnSafe="
+                            + armorSafeDuringSpawnProtection + " blocking=" + blocking
+                            + " hp=" + player.getHealth() + "/" + hpAfterBlock + " shieldDmg=" + shieldDmgAfterBlock
+                            + " armor=[" + helmet.getDamageValue() + "," + chest.getDamageValue() + ","
+                            + legs.getDamageValue() + "," + boots.getDamageValue() + "]"
+                            + " swordDmg=" + sword.getDamageValue(),
+                    doCleanup);
+
+            doCleanup.run();
+            helper.succeed();
+        });
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "llama_surprise_flask_selfbuff", timeoutTicks = 80)

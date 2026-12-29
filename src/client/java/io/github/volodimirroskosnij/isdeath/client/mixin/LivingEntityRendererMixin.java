@@ -45,7 +45,7 @@ public abstract class LivingEntityRendererMixin {
     )
     private void isdeath$hideNameTagForHiddenMobs(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
         if (entity instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null && module.hidesVisualPresence(mob)) {
                 cir.setReturnValue(false);
             }
@@ -88,7 +88,7 @@ public abstract class LivingEntityRendererMixin {
         }
 
         if (entity instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null) {
                 float shadowScale = module.getShadowScale(mob);
                 if (shadowScale != 1.0f) {
@@ -127,7 +127,7 @@ public abstract class LivingEntityRendererMixin {
             CallbackInfo ci
     ) {
         if (entity instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null) {
                 float w = module.getWidthScale(mob);
                 float h = module.getHeightScale(mob);
@@ -193,11 +193,11 @@ public abstract class LivingEntityRendererMixin {
             int packedLight,
             boolean upperHalf
     ) {
+        MobModule visual = entity instanceof Mob mob ? ModuleRegistry.getVisualModule(mob) : null;
         boolean usesCustomGeoRenderer = this instanceof CustomMobRendererHook
-                && entity instanceof Mob mob
                 && !(entity instanceof Cat)
-                && ModuleRegistry.getActiveModule(mob) != null
-                && !ModuleRegistry.getActiveModule(mob).getId().contains(".stub.");
+                && visual != null
+                && !visual.getId().contains(".stub.");
         FreakCatVictimRenderHelper.PartVisibilitySnapshot snapshot = usesCustomGeoRenderer
                 ? FreakCatVictimRenderHelper.PartVisibilitySnapshot.EMPTY
                 : FreakCatVictimRenderHelper.hidePartsForSplitHalf(this.model, upperHalf);

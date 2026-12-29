@@ -5,6 +5,10 @@ import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.pufik.PufikBeeModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -81,7 +85,11 @@ public final class TinyBeeController {
         if (candidate == null || candidate == attacker || !candidate.isAlive() || candidate.isSpectator()) {
             return false;
         }
-        if (candidate instanceof ArmorStand) {
+        if (candidate instanceof ArmorStand
+                || candidate.isInvulnerable()
+                || SilenceCreeperModule.isSilenceCreeper(candidate)
+                || FreakCatModule.isInCutscene(candidate)
+                || FreakCatVictimTracker.isVictimProtectedInCutscene(candidate)) {
             return false;
         }
         if (candidate instanceof Player player && (player.isCreative() || player.isSpectator())) {
@@ -117,7 +125,9 @@ public final class TinyBeeController {
         if (candidate.getType() != EntityType.BEE) {
             return false;
         }
-        if (TinyBeeModule.isTinyBee(candidate) || PufikBeeModule.isPufikBee(candidate)) {
+        if (TinyBeeModule.isTinyBee(candidate)
+                || PufikBeeModule.isPufikBee(candidate)
+                || PhantomChickenManager.isPhantom(candidate)) {
             return false;
         }
         MobModule active = ModuleRegistry.getActiveModule(candidate);

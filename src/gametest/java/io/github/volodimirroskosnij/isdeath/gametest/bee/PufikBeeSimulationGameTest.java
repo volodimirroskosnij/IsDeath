@@ -795,12 +795,22 @@ public final class PufikBeeSimulationGameTest {
                 !PufikBeeModule.isLeftChestOpen(pufik) && !PufikBeeModule.isRightChestOpen(pufik),
                 "Closing LEFT chest must clear lid-open animation flag", doCleanup);
 
-        // Non-owner clicking LEFT chest must NOT open GUI
+        // Friends (non-owners) CAN open and use installed side chests on a tamed Pufik,
+        // seeing the exact shared items and animating the chest lid cleanly
         intruder.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         pufik.interactAt(intruder, new Vec3(1.1, 1.05, 0.0), InteractionHand.MAIN_HAND);
         IsDeathTestHelper.assertTrueWithCleanup(helper,
-                intruder.containerMenu == intruder.inventoryMenu && !PufikBeeModule.isLeftChestOpen(pufik),
-                "Non-owner must not open owner's Pufik chest", doCleanup);
+                intruder.containerMenu instanceof ChestMenu friendSingleMenu
+                        && friendSingleMenu.getRowCount() == 3
+                        && friendSingleMenu.getContainer().getItem(4).is(Items.DIAMOND_SWORD)
+                        && friendSingleMenu.getContainer().getItem(26).is(Items.SHULKER_BOX)
+                        && PufikBeeModule.isLeftChestOpen(pufik),
+                "Friends must be able to open and inspect installed Pufik chests: " + intruder.containerMenu,
+                doCleanup);
+        intruder.closeContainer();
+        IsDeathTestHelper.assertTrueWithCleanup(helper,
+                !PufikBeeModule.isLeftChestOpen(pufik),
+                "Closing friend's Pufik chest view must clear lid-open flag", doCleanup);
 
         // 5. Owner adds 2nd chest on LEFT -> upgrades to DOUBLE chest (54 slots); 3rd click on LEFT NEVER leaks to RIGHT!
         owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 5));

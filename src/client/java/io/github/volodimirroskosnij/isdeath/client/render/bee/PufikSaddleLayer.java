@@ -112,7 +112,7 @@ public final class PufikSaddleLayer extends RenderLayer<Bee, BeeModel<Bee>> {
     ) {
         if (bee.isInvisible()
                 || !(bee instanceof IsDeathMobData data)
-                || !PufikBeeModule.ID.equals(data.isdeath$getModuleId())
+                || !PufikBeeModule.ID.equals(data.isdeath$getVisualModuleId())
                 || (data.isdeath$getActionFlags() & PufikBeeModule.ACTION_FLAG_SADDLED) == 0) {
             return;
         }

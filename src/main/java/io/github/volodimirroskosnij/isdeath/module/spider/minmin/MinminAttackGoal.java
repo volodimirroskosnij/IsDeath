@@ -124,46 +124,53 @@ final class MinminAttackGoal extends Goal {
             }
         }
 
-        // Fast-path direct steering on dry unobstructed ground (avoids 30 concurrent A* pathing runs!)
-        boolean canDirectCandidate = horizDistSqr <= DIRECT_STEER_MAX_DIST_SQR
-                && Math.abs(target.getY() - this.spider.getY()) <= 1.2
-                && !this.spider.horizontalCollision
-                && !this.spider.isClimbing();
-        if (canDirectCandidate) {
-            if (--this.fluidCheckCooldown <= 0) {
-                this.fluidCheckCooldown = 5;
-                this.directSteerVerifiedSafe = this.spider.getSensing().hasLineOfSight(target)
-                        && MinminSpiderController.isDirectStepSafeFromFluid(
-                        this.spider.level(), this.spider, runtime.scratchPos, target.getX(), target.getZ());
-            }
-        } else {
-            this.directSteerVerifiedSafe = false;
-            this.fluidCheckCooldown = 0;
-        }
+        // Close-range swarm rush: within 1.8 blocks on dry ground, ALWAYS press straight into
+        // exact hitbox contact via MoveControl so PathNavigation (which stalls at 0.6..0.85 blocks)
+        // and low-eye line-of-sight never prevent the entire swarm from biting simultaneously.
+        boolean closeRush = horizDistSqr <= 3.24
+                && verticalGap <= 0.65
+                && MinminSpiderController.isDirectStepSafeFromFluid(
+                this.spider.level(), this.spider, runtime.scratchPos, target.getX(), target.getZ());
 
-        if (this.directSteerVerifiedSafe) {
+        if (closeRush) {
             if (!this.spider.getNavigation().isDone()) {
                 this.spider.getNavigation().stop();
             }
             this.spider.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
+            if (this.spider.horizontalCollision && target.getY() > this.spider.getY() + 0.15) {
+                Vec3 cur = this.spider.getDeltaMovement();
+                this.spider.setDeltaMovement(cur.x, Math.max(cur.y, 0.18), cur.z);
+            }
         } else {
-            if (--this.repathCooldown <= 0) {
+            // Mid-range direct steering on dry unobstructed ground (avoids 30 concurrent A* runs!)
+            boolean canDirectCandidate = horizDistSqr <= DIRECT_STEER_MAX_DIST_SQR
+                    && Math.abs(target.getY() - this.spider.getY()) <= 1.2
+                    && !this.spider.horizontalCollision
+                    && !this.spider.isClimbing();
+            if (canDirectCandidate) {
+                if (--this.fluidCheckCooldown <= 0) {
+                    this.fluidCheckCooldown = 5;
+                    this.directSteerVerifiedSafe = this.spider.getSensing().hasLineOfSight(target)
+                            && MinminSpiderController.isDirectStepSafeFromFluid(
+                            this.spider.level(), this.spider, runtime.scratchPos, target.getX(), target.getZ());
+                }
+            } else {
+                this.directSteerVerifiedSafe = false;
+                this.fluidCheckCooldown = 0;
+            }
+
+            if (this.directSteerVerifiedSafe) {
+                if (!this.spider.getNavigation().isDone()) {
+                    this.spider.getNavigation().stop();
+                }
+                this.spider.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
+            } else if (--this.repathCooldown <= 0) {
                 this.repathCooldown = REPATH_INTERVAL_TICKS + (this.spider.getId() & 3);
                 if (!MinminSpiderController.isFluidHazardous(
                         this.spider.level(), target.getBlockX(), target.getBlockY(), target.getBlockZ(),
                         runtime.scratchPos)) {
                     this.spider.getNavigation().moveTo(target, 1.0);
                 }
-            }
-            // Vanilla PathNavigation stops ~0.75 blocks from the target node; nudge right up against
-            // the target hitbox when very close on dry ground so point-blank bites always connect.
-            if (horizDistSqr <= 2.25
-                    && horizDistSqr > reachSqr
-                    && verticalGap <= 0.35
-                    && this.spider.getNavigation().isDone()
-                    && MinminSpiderController.isDirectStepSafeFromFluid(
-                    this.spider.level(), this.spider, runtime.scratchPos, target.getX(), target.getZ())) {
-                this.spider.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
             }
         }
 

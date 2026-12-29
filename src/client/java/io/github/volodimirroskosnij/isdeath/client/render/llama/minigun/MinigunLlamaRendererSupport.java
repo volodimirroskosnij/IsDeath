@@ -49,7 +49,8 @@ public final class MinigunLlamaRendererSupport {
     }
 
     public static boolean isMinigunLlama(@Nullable Llama llama) {
-        return llama != null && MinigunLlamaModule.isMinigunLlama(llama);
+        return llama instanceof IsDeathMobData data
+                && MinigunLlamaModule.ID.equals(data.isdeath$getVisualModuleId());
     }
 
     public static boolean isEffectivelyMoving(boolean movingFlag, float limbSwingAmount) {

@@ -33,7 +33,7 @@ public abstract class CaveSpiderMixin {
             CallbackInfoReturnable<Float> cir
     ) {
         CaveSpider self = (CaveSpider) (Object) this;
-        MobModule module = ModuleRegistry.getActiveModule(self);
+        MobModule module = ModuleRegistry.getVisualModule(self);
         if (module != null) {
             float scale = module.getHeightScale(self);
             if (scale != 1.0f) {

@@ -3,7 +3,9 @@ package io.github.volodimirroskosnij.isdeath.module.spider.minmin;
 import io.github.volodimirroskosnij.isdeath.mixin.LivingEntityAccessor;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathLivingData;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -403,6 +405,8 @@ public final class MinminSpiderController {
                 || candidate.isInvulnerable()
                 || candidate instanceof ArmorStand
                 || MinminSpiderModule.isMinminSpider(candidate)
+                || SilenceCreeperModule.isSilenceCreeper(candidate)
+                || FreakCatModule.isInCutscene(candidate)
                 || FreakCatVictimTracker.isVictimProtectedInCutscene(candidate)) {
             return false;
         }
@@ -617,35 +621,43 @@ public final class MinminSpiderController {
             return;
         }
         runtime.nextFluidEscapeTick = spider.tickCount + 5L;
+        spider.getNavigation().stop();
         int ox = spider.getBlockX();
         int oy = spider.getBlockY();
         int oz = spider.getBlockZ();
         BlockPos.MutableBlockPos cursor = runtime.scratchPos;
-        for (int r = 1; r <= 3; r++) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (Math.abs(dx) != r && Math.abs(dz) != r) {
-                        continue;
-                    }
-                    int wx = ox + dx;
-                    int wz = oz + dz;
-                    // Check both same-level shore (oy) and 1-block-higher bank (oy + 1) to escape sunk water/lava holes!
-                    for (int dy = 0; dy <= 1; dy++) {
-                        int wy = oy + dy;
-                        cursor.set(wx, wy, wz);
-                        if (!level.getFluidState(cursor).isEmpty()
-                                || !level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+        for (int r = 1; r <= 5; r++) {
+            for (int cardinalPass = 0; cardinalPass < 2; cardinalPass++) {
+                boolean wantCardinal = cardinalPass == 0;
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.abs(dx) != r && Math.abs(dz) != r) {
                             continue;
                         }
-                        cursor.set(wx, wy - 1, wz);
-                        if (!level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
-                            double vx = wx + 0.5 - spider.getX();
-                            double vz = wz + 0.5 - spider.getZ();
-                            double len = Math.sqrt(vx * vx + vz * vz);
-                            if (len > 1.0e-4) {
-                                double vy = dy > 0 ? 0.38 : 0.30;
-                                spider.setDeltaMovement((vx / len) * 0.34, vy, (vz / len) * 0.34);
-                                return;
+                        boolean isCardinal = dx == 0 || dz == 0;
+                        if (isCardinal != wantCardinal) {
+                            continue;
+                        }
+                        int wx = ox + dx;
+                        int wz = oz + dz;
+                        // Check same-level shore (oy) and 1-block-higher bank (oy + 1) to escape sunk holes!
+                        for (int dy = 0; dy <= 1; dy++) {
+                            int wy = oy + dy;
+                            cursor.set(wx, wy, wz);
+                            if (!level.getFluidState(cursor).isEmpty()
+                                    || !level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+                                continue;
+                            }
+                            cursor.set(wx, wy - 1, wz);
+                            if (!level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+                                double vx = wx + 0.5 - spider.getX();
+                                double vz = wz + 0.5 - spider.getZ();
+                                double len = Math.sqrt(vx * vx + vz * vz);
+                                if (len > 1.0e-4) {
+                                    double vy = dy > 0 ? 0.44 : 0.34;
+                                    spider.setDeltaMovement((vx / len) * 0.38, vy, (vz / len) * 0.38);
+                                    return;
+                                }
                             }
                         }
                     }
@@ -653,7 +665,7 @@ public final class MinminSpiderController {
             }
         }
         Vec3 cur = spider.getDeltaMovement();
-        spider.setDeltaMovement(cur.x, 0.28, cur.z);
+        spider.setDeltaMovement(cur.x, 0.32, cur.z);
     }
 
     static void syncActionFlags(CaveSpider spider, MinminRuntimeState runtime) {

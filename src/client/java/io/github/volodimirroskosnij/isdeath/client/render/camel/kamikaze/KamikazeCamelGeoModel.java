@@ -56,7 +56,9 @@ public final class KamikazeCamelGeoModel extends GeoModel<KamikazeCamelGeoAnimat
         EntityModelData modelData = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
         if (modelData != null) {
             float clampedYaw = KamikazeRendererSupport.clampHeadYaw(modelData.netHeadYaw());
-            head.setRotY(head.getRotY() + clampedYaw * Mth.DEG_TO_RAD);
+            // Absolute assignment prevents GeckoLib's markRotationAsChanged() from accumulating across frames
+            head.setRotY(clampedYaw * Mth.DEG_TO_RAD);
+            head.setRotZ(0.0f);
         }
     }
 }

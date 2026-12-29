@@ -134,6 +134,11 @@ public final class FreakCatModule extends CatModule {
     }
 
     @Override
+    public boolean onInterceptLethalDamage(Mob mob, DamageSource source) {
+        return mob instanceof Cat cat && FreakCatController.tryInterceptDeathForRevenge(cat, source);
+    }
+
+    @Override
     @Nullable
     public InteractionResult onPlayerInteract(Mob mob, Player player, InteractionHand hand) {
         // Untameable & unbreedable — ignore all right-click feeding/taming interactions
@@ -179,5 +184,10 @@ public final class FreakCatModule extends CatModule {
         if (mob instanceof Cat cat) {
             FreakCatController.onCleanup(cat);
         }
+    }
+
+    @Override
+    public int sanitizePhantomVisualModuleInt(Mob mob, int currentModuleInt) {
+        return 0;
     }
 }

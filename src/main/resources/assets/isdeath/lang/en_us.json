@@ -25,6 +25,9 @@
   "module.isdeath.silence": "Silence",
   "module.isdeath.creeper.stub.1": "Stub 1",
   "module.isdeath.creeper.stub.2": "Stub 2",
+  "module.isdeath.phantom": "Phantom",
+  "module.isdeath.magnet": "Magnet",
+  "module.isdeath.chicken.stub.1": "Stub 1",
   "effect.isdeath.totem_blessing": "Totem",
   "command.isdeath.spawn.error.invalid_selection": "Select a supported mob or module.",
   "command.isdeath.spawn.error.player_required": "This command must be executed by a player."

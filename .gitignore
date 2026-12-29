@@ -29,13 +29,16 @@ replay_pid*.log
 .classpath
 .project
 .vscode/
-
-# OS artifacts
+ISDEATH_PLAN.md
+# OS & temp artifacts
 .DS_Store
 Thumbs.db
 *.swp
 *.swo
 *~
+*.tmp
+*.bak
+.cache/
 
 # Built binaries (never track build outputs in Git)
 *.jar

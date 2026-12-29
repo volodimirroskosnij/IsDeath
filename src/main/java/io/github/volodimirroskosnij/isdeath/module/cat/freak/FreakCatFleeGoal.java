@@ -12,12 +12,13 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Skittish flee AI for disguised {@link FreakCatModule}: flees from any nearby living entity
- * within {@value FreakCatMath#FLEE_MAX_RANGE} blocks while disguised, immediately yielding if the cutscene triggers.
+ * Skittish flee AI for disguised {@link FreakCatModule}: flees from mid-range living entities
+ * ({@value FreakCatMath#FLEE_STOP_RANGE}..{@value FreakCatMath#FLEE_MAX_RANGE} blocks) while disguised,
+ * then stops fleeing and freezes once a victim closes into ambush range so the cutscene reliably triggers.
  */
 public final class FreakCatFleeGoal extends Goal {
 
-    private static final double FLEE_SPEED_MODIFIER = 1.35;
+    private static final double FLEE_SPEED_MODIFIER = 0.90;
     private static final int SCAN_POLL_INTERVAL = 2;
     private static final int REPATH_INTERVAL_TICKS = 10;
 
@@ -52,8 +53,9 @@ public final class FreakCatFleeGoal extends Goal {
             return false;
         }
         double distSqr = this.cat.distanceToSqr(this.threat);
+        double minSqr = FreakCatMath.FLEE_STOP_RANGE * FreakCatMath.FLEE_STOP_RANGE;
         double maxSqr = FreakCatMath.FLEE_MAX_RANGE * FreakCatMath.FLEE_MAX_RANGE;
-        return distSqr <= maxSqr;
+        return distSqr > minSqr && distSqr <= maxSqr;
     }
 
     @Override
@@ -71,6 +73,12 @@ public final class FreakCatFleeGoal extends Goal {
     @Override
     public void tick() {
         if (FreakCatModule.isInCutscene(this.cat) || this.threat == null) {
+            stop();
+            return;
+        }
+        double minSqr = FreakCatMath.FLEE_STOP_RANGE * FreakCatMath.FLEE_STOP_RANGE;
+        if (this.cat.distanceToSqr(this.threat) <= minSqr) {
+            this.cat.getLookControl().setLookAt(this.threat, 40.0f, 40.0f);
             stop();
             return;
         }
@@ -120,6 +128,10 @@ public final class FreakCatFleeGoal extends Goal {
                 bestDistSqr = distSqr;
                 best = candidate;
             }
+        }
+        double minSqr = FreakCatMath.FLEE_STOP_RANGE * FreakCatMath.FLEE_STOP_RANGE;
+        if (best != null && bestDistSqr <= minSqr) {
+            return null;
         }
         return best;
     }

@@ -48,10 +48,10 @@ public final class MinminSpiderMath {
     public static final int LETHAL_POISON_GRACE_TICKS = 85;
 
     /** Maximum horizontal edge-to-edge padding for strictly point-blank ("full in-contact") bites. */
-    public static final double POINT_BLANK_REACH_PADDING = 0.12;
+    public static final double POINT_BLANK_REACH_PADDING = 0.20;
 
-    /** Maximum true vertical bounding-box gap for strictly point-blank bites. */
-    public static final double MAX_VERTICAL_BITE_GAP = 0.18;
+    /** Maximum true vertical bounding-box gap for point-blank bites (allows grass paths/slabs, blocks 1-block ledges). */
+    public static final double MAX_VERTICAL_BITE_GAP = 0.38;
 
     /** Shared horde enemy scan radius around centroid (covers 10-block aggro + horde spread). */
     public static final double HORDE_ENEMY_SCAN_RADIUS = AGGRO_RADIUS + 8.0;

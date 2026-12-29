@@ -56,8 +56,8 @@ class MinminSpiderModuleAndAssetTest {
         assertEquals(0.1f, MinminSpiderMath.BITE_DAMAGE, 1e-6f);
         assertEquals(0.34, MinminSpiderMath.MOVEMENT_SPEED, 1e-6);
         assertEquals(48.0, MinminSpiderMath.MIN_RENDER_DISTANCE, 1e-6);
-        assertEquals(0.12, MinminSpiderMath.POINT_BLANK_REACH_PADDING, 1e-6);
-        assertEquals(0.18, MinminSpiderMath.MAX_VERTICAL_BITE_GAP, 1e-6);
+        assertEquals(0.20, MinminSpiderMath.POINT_BLANK_REACH_PADDING, 1e-6);
+        assertEquals(0.38, MinminSpiderMath.MAX_VERTICAL_BITE_GAP, 1e-6);
         assertEquals(10.0, MinminSpiderMath.AGGRO_RADIUS, 1e-6);
         assertEquals(80, MinminSpiderMath.POISON_DURATION_TICKS);
         assertEquals(0, MinminSpiderMath.POISON_AMPLIFIER);
@@ -109,10 +109,10 @@ class MinminSpiderModuleAndAssetTest {
         // Strictly point-blank bite reach: tiny (0.07) spider must press right against target hitbox
         double reachPlayer = Math.sqrt(MinminSpiderMath.computeBiteReachSqr(0.07f, 0.6f));
         double reachSpider = Math.sqrt(MinminSpiderMath.computeBiteReachSqr(0.07f, 1.4f));
-        assertEquals(0.455, reachPlayer, 1e-3);
-        assertEquals(0.855, reachSpider, 1e-3);
+        assertEquals(0.535, reachPlayer, 1e-3);
+        assertEquals(0.935, reachSpider, 1e-3);
 
-        // True vertical bounding-box gap enforces point-blank vertical contact (<= 0.18)
+        // True vertical bounding-box gap enforces point-blank vertical contact (<= 0.38)
         assertEquals(0.0, MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.0, 1.8), 1e-6);
         assertEquals(0.0, MinminSpiderMath.computeVerticalGap(1.8, 1.85, 0.0, 1.8), 1e-6);
         assertEquals(0.15, MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.20, 2.0), 1e-6);
@@ -120,6 +120,9 @@ class MinminSpiderModuleAndAssetTest {
                 <= MinminSpiderMath.MAX_VERTICAL_BITE_GAP);
         assertEquals(0.30, MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.35, 2.15), 1e-6);
         assertTrue(MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.35, 2.15)
+                <= MinminSpiderMath.MAX_VERTICAL_BITE_GAP);
+        assertEquals(0.50, MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.55, 2.35), 1e-6);
+        assertTrue(MinminSpiderMath.computeVerticalGap(0.0, 0.05, 0.55, 2.35)
                 > MinminSpiderMath.MAX_VERTICAL_BITE_GAP);
         assertEquals(1.45, MinminSpiderMath.computeVerticalGap(0.0, 0.05, 1.5, 3.3), 1e-6);
         assertTrue(MinminSpiderMath.computeVerticalGap(0.0, 0.05, 1.5, 3.3)
@@ -169,7 +172,7 @@ class MinminSpiderModuleAndAssetTest {
             double edgeContact = (0.07 * 0.5) + (width * 0.5);
             double reach = Math.sqrt(MinminSpiderMath.computeBiteReachSqr(0.07f, width));
             assertEquals(edgeContact + MinminSpiderMath.POINT_BLANK_REACH_PADDING, reach, 1e-4);
-            assertTrue(reach < edgeContact + 0.15, "Reach must remain strictly point-blank for width=" + width);
+            assertTrue(reach < edgeContact + 0.25, "Reach must remain strictly point-blank for width=" + width);
         }
 
         // Action-flag bit packing & client decoder parity across all 8 combinations

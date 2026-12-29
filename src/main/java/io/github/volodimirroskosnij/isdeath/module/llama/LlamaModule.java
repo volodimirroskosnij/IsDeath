@@ -1,6 +1,9 @@
 package io.github.volodimirroskosnij.isdeath.module.llama;
 
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.Objects;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
@@ -60,7 +63,15 @@ public abstract class LlamaModule implements MobModule {
     }
 
     public static boolean isValidRetaliationTarget(Llama attacker, @Nullable LivingEntity candidate) {
-        if (candidate == null || candidate == attacker || !candidate.isAlive() || candidate.isSpectator()) {
+        if (candidate == null
+                || candidate == attacker
+                || !candidate.isAlive()
+                || candidate.isRemoved()
+                || candidate.isSpectator()
+                || candidate.isInvulnerable()
+                || SilenceCreeperModule.isSilenceCreeper(candidate)
+                || FreakCatModule.isInCutscene(candidate)
+                || FreakCatVictimTracker.isVictimProtectedInCutscene(candidate)) {
             return false;
         }
         if (candidate instanceof ArmorStand) {

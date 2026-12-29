@@ -1,5 +1,8 @@
 package io.github.volodimirroskosnij.isdeath.module.cow.sektant;
 
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
@@ -180,7 +183,14 @@ public final class GuardianZealotAttackGoal extends Goal {
      * and Creative/Spectator players.
      */
     public static boolean isValidTarget(@Nullable LivingEntity candidate) {
-        if (candidate == null || !candidate.isAlive() || candidate.isRemoved() || !candidate.isAttackable()) {
+        if (candidate == null
+                || !candidate.isAlive()
+                || candidate.isRemoved()
+                || !candidate.isAttackable()
+                || candidate.isInvulnerable()
+                || SilenceCreeperModule.isSilenceCreeper(candidate)
+                || FreakCatModule.isInCutscene(candidate)
+                || FreakCatVictimTracker.isVictimProtectedInCutscene(candidate)) {
             return false;
         }
         if (candidate instanceof Cow) {

@@ -744,14 +744,15 @@ public final class MinminSpiderGameTest {
         List<BlockPos> placed = new ArrayList<>();
         IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 5, -2, 5, -5, 5, Blocks.STONE.defaultBlockState());
+        IsDeathTestHelper.buildFloor(level, placed, base, -4, 4, -1, -4, 4, Blocks.STONE.defaultBlockState());
 
-        // 1x1 water pocket surrounded by dry stone floor at y
+        // 1x1 sunk water pocket surrounded by dry stone floor at y - 1 (surface at y)
         BlockPos waterCell = base.offset(0, -1, 0);
         level.setBlock(waterCell, Blocks.WATER.defaultBlockState(), 3);
         placed.add(waterCell);
 
-        // Submerged enemy pool in corner
-        BlockPos submergedPool = base.offset(3, 0, 0);
+        // Submerged enemy basin in corner (sunk into floor at y - 1 so water never floods the dry arena)
+        BlockPos submergedPool = base.offset(3, -1, 0);
         level.setBlock(submergedPool, Blocks.WATER.defaultBlockState(), 3);
         placed.add(submergedPool);
         Zombie wetZombie = EntityType.ZOMBIE.create(level);

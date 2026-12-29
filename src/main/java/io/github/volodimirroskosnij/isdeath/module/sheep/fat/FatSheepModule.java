@@ -161,4 +161,23 @@ public final class FatSheepModule extends SheepModule {
         }
         return null;
     }
+
+    @Override
+    public void onPermanentRemoval(Mob mob, CompoundTag state, @Nullable DamageSource deathSource) {
+        if (deathSource != null
+                && mob instanceof Sheep sheep
+                && sheep.hasCustomName()
+                && "jeb_".equals(sheep.getName().getString())) {
+            sheep.setColor(FatSheepController.resolveShearWoolColor(sheep));
+        }
+    }
+
+    @Override
+    public byte sanitizePhantomVisualActionFlags(Mob mob, byte currentFlags) {
+        if (mob instanceof Sheep sheep
+                && FatSheepGrowthMath.isImmobile(FatSheepController.getSyncedEatCount(sheep))) {
+            return ACTION_FLAG_IMMOBILE;
+        }
+        return 0;
+    }
 }

@@ -20,7 +20,7 @@ public final class CowGuardianGeoRenderer extends GeoReplacedEntityRenderer<Cow,
     @Override
     public ResourceLocation getTextureLocation(CowGuardianGeoAnimatable animatable) {
         Cow entity = this.currentEntity;
-        int variant = entity != null ? SektantCowModule.getGuardianVariant(entity) : 0;
+        int variant = entity != null ? SektantCowModule.getVisualGuardianVariant(entity) : 0;
         return SektantCowRendererSupport.getGuardianTexture(variant);
     }
 }

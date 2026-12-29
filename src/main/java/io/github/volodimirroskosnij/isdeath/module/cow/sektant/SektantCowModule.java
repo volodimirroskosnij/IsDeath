@@ -57,6 +57,38 @@ public final class SektantCowModule extends CowModule {
         return !isSacredData(entity, data);
     }
 
+    /**
+     * Visual-only Sacred Cow check for client renderers (supports both real Sacred Cows and
+     * phantom illusions disguised as a Sacred Cow).
+     */
+    public static boolean isVisualSacredCow(@Nullable Entity entity) {
+        if (!(entity instanceof Cow) || !(entity instanceof IsDeathMobData data)
+                || !ID.equals(data.isdeath$getVisualModuleId())) {
+            return false;
+        }
+        if (entity.level().isClientSide || data.isdeath$isPhantom()) {
+            return SektantCowMath.isSyncedSacred(data.isdeath$getModuleInt());
+        }
+        return isSacredData(entity, data);
+    }
+
+    /**
+     * Visual-only Guardian Cow variant ({@code 0..9}) for client renderers (supports both real
+     * Guardian Cows and phantom illusions disguised as a Guardian Cow).
+     */
+    public static int getVisualGuardianVariant(@Nullable Entity entity) {
+        if (!(entity instanceof Cow) || !(entity instanceof IsDeathMobData data)
+                || !ID.equals(data.isdeath$getVisualModuleId())) {
+            return 0;
+        }
+        if (entity.level().isClientSide || data.isdeath$isPhantom()) {
+            return SektantCowMath.isSyncedSacred(data.isdeath$getModuleInt())
+                    ? 0
+                    : SektantCowMath.decodeSyncedVariant(data.isdeath$getModuleInt());
+        }
+        return getGuardianVariant(entity);
+    }
+
     public static int getGuardianVariant(@Nullable Entity entity) {
         if (!isSektantCow(entity) || !(entity instanceof IsDeathMobData data)) {
             return 0;
@@ -216,5 +248,24 @@ public final class SektantCowModule extends CowModule {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public void initPhantomVisualState(Mob mob) {
+        if (!(mob instanceof Cow cow) || !(cow instanceof IsDeathMobData data)) {
+            return;
+        }
+        CompoundTag state = data.isdeath$getModuleState();
+        boolean sacred;
+        int variant;
+        if (state.getBoolean(SektantCowController.NBT_ROLE_DECIDED)) {
+            sacred = SektantCowController.isStateSacred(state);
+            variant = sacred ? 0 : SektantCowController.getStateVariant(state);
+        } else {
+            sacred = SektantCowMath.isSacredRoll(cow.getRandom().nextInt(SektantCowMath.ROLL_DENOMINATOR));
+            variant = sacred ? 0 : cow.getRandom().nextInt(SektantCowMath.GUARDIAN_VARIANT_COUNT);
+        }
+        data.isdeath$setModuleInt(SektantCowMath.encodeSyncState(sacred, variant));
+        state.getAllKeys().clear();
     }
 }

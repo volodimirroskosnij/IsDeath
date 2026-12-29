@@ -4,6 +4,8 @@ import io.github.volodimirroskosnij.isdeath.effect.IsDeathEffects;
 import io.github.volodimirroskosnij.isdeath.effect.TotemBlessingService;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatController;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -205,7 +207,8 @@ public final class SektantCowController {
                 && !candidate.isBaby()
                 && candidate.isAlive()
                 && !candidate.isRemoved()
-                && !SektantCowModule.isSektantCow(candidate);
+                && !SektantCowModule.isSektantCow(candidate)
+                && !PhantomChickenManager.isPhantom(candidate);
     }
 
     /**
@@ -462,6 +465,7 @@ public final class SektantCowController {
                 target -> target != sacredCow
                         && target.isAlive()
                         && !target.isSpectator()
+                        && !PhantomChickenManager.isPhantom(target)
                         && !TotemBlessingService.isTotemBanned(target)
                         && !target.hasEffect(IsDeathEffects.TOTEM_BLESSING)
                         && sacredCow.distanceToSqr(target) <= SektantCowMath.TOTEM_AURA_RADIUS_SQR
@@ -520,7 +524,7 @@ public final class SektantCowController {
 
     @Nullable
     public static Boolean handleHurt(Cow cow, DamageSource source, float amount) {
-        if (!SektantCowModule.isSacredCow(cow)) {
+        if (!SektantCowModule.isSacredCow(cow) || FreakCatController.isAnyDeliveringRipKill()) {
             return null;
         }
         LivingEntity attacker = resolveLivingAttacker(source);

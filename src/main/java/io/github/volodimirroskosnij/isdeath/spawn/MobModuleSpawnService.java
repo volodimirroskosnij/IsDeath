@@ -4,6 +4,7 @@ import io.github.volodimirroskosnij.isdeath.IsDeath;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
 import io.github.volodimirroskosnij.isdeath.random.GridPngExporter;
 import io.github.volodimirroskosnij.isdeath.random.ModuleGridRandomizer;
 import io.github.volodimirroskosnij.isdeath.random.NoneChanceService;
@@ -55,6 +56,9 @@ public final class MobModuleSpawnService {
     }
 
     public static void spawnWithExplicitModule(Mob mob, ServerLevel level, @Nullable MobModule module) {
+        if (PhantomChickenManager.tryInterceptExplicitSpawn(level, mob, module)) {
+            return;
+        }
         if (mob instanceof IsDeathMobData data) {
             data.isdeath$setRolled(true);
             data.isdeath$setModuleId(module == null ? null : module.getId());
@@ -82,6 +86,10 @@ public final class MobModuleSpawnService {
     public static SpawnRollResult onEntityLoad(Entity entity, ServerLevel level, long timeMillis) {
         if (level.isClientSide || !(entity instanceof Mob mob) || !(mob instanceof IsDeathMobData data)) {
             return SpawnRollResult.NOT_ELIGIBLE;
+        }
+
+        if (PhantomChickenManager.tryHandleEntityLoad(level, mob)) {
+            return SpawnRollResult.RESTORED_OR_ATTACHED;
         }
 
         if (data.isdeath$isRolled()) {
@@ -122,6 +130,7 @@ public final class MobModuleSpawnService {
             data.isdeath$setRolled(true);
             data.isdeath$setModuleId(null);
             data.isdeath$setAiApplied(true);
+            PhantomChickenManager.tryConvertPostRollAnimalIfInZone(level, mob);
             if (addEntityToLevel) {
                 level.addFreshEntity(mob);
             }
@@ -147,6 +156,12 @@ public final class MobModuleSpawnService {
         }
 
         MobModule winner = Objects.requireNonNull(details.outcome().winner(), "winner");
+        if (PhantomChickenManager.tryConvertRolledWinnerToPhantom(level, mob, winner)) {
+            if (addEntityToLevel) {
+                level.addFreshEntity(mob);
+            }
+            return SpawnRollResult.ASSIGNED_MODULE;
+        }
         data.isdeath$setRolled(true);
         data.isdeath$setModuleId(winner.getId());
         data.isdeath$setAiApplied(true);

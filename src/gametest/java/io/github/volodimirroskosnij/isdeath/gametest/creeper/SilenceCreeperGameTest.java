@@ -326,6 +326,7 @@ public final class SilenceCreeperGameTest {
 
         BlockPos base = helper.absolutePos(new BlockPos(8, 15, 8));
         List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 5, -1, 5, -5, 5, Blocks.STONE.defaultBlockState());
 
         Creeper silence = spawnSilence(level, base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
@@ -338,8 +339,10 @@ public final class SilenceCreeperGameTest {
                 GameType.CREATIVE, true);
 
         List<Entity> cleanupEntities = new ArrayList<>(List.of(silence));
-        Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
-                level, placed, prevDiff, cleanupEntities, server, new AABB(base).inflate(14.0));
+        Runnable doCleanup = () -> {
+            IsDeathTestHelper.cleanup(level, placed, prevDiff, cleanupEntities, server, new AABB(base).inflate(14.0));
+            IsDeathTestHelper.setChunkForceBox(level, base, 1, false);
+        };
 
         // 1. All gameplay damage types must fail with 0 HP loss & 0 knockback
         IsDeathTestHelper.assertTrueWithCleanup(helper,
@@ -487,6 +490,7 @@ public final class SilenceCreeperGameTest {
 
         BlockPos base = helper.absolutePos(new BlockPos(8, 15, 8));
         List<BlockPos> placed = new ArrayList<>();
+        IsDeathTestHelper.setChunkForceBox(level, base, 1, true);
         IsDeathTestHelper.buildSealedArena(level, placed, base, -5, 5, -1, 5, -5, 5, Blocks.STONE.defaultBlockState());
 
         // Solid 1-block-thick cobblestone wall separating x=0 and x=2
@@ -506,8 +510,10 @@ public final class SilenceCreeperGameTest {
                 GameType.CREATIVE, true);
 
         List<Entity> cleanupEntities = new ArrayList<>(List.of(silence));
-        Runnable doCleanup = () -> IsDeathTestHelper.cleanup(
-                level, placed, prevDiff, cleanupEntities, server, new AABB(base).inflate(14.0));
+        Runnable doCleanup = () -> {
+            IsDeathTestHelper.cleanup(level, placed, prevDiff, cleanupEntities, server, new AABB(base).inflate(14.0));
+            IsDeathTestHelper.setChunkForceBox(level, base, 1, false);
+        };
 
         // 1. Creative player 1.9 blocks away through wall: MUST NOT detonate
         helper.runAtTickTime(10, () -> {
@@ -520,13 +526,25 @@ public final class SilenceCreeperGameTest {
         helper.runAtTickTime(20, () -> {
             IsDeathTestHelper.assertTrueWithCleanup(helper, silence.isAlive() && !silence.isRemoved(),
                     "Silence must NOT detonate for Spectator player", doCleanup);
-            bot.asServerPlayer().setGameMode(GameType.SURVIVAL);
+            ServerPlayer sp = bot.asServerPlayer();
+            sp.setGameMode(GameType.SURVIVAL);
+            // Re-anchor behind the wall on the stone floor in case Spectator noPhysics drifted downward
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.teleportTo(base.getX() + 2.4, base.getY(), base.getZ() + 0.5);
         });
 
         // 3. Survival player right behind the solid wall (distance = 1.9 <= 2.2): MUST detonate through wall!
-        helper.runAtTickTime(35, () -> {
+        helper.runAtTickTime(40, () -> {
+            ServerPlayer sp = bot.asServerPlayer();
             IsDeathTestHelper.assertTrueWithCleanup(helper, silence.isRemoved(),
-                    "Silence MUST detonate immediately through a solid wall for Survival player", doCleanup);
+                    "Silence MUST detonate immediately through a solid wall for Survival player"
+                            + " (id=" + silence.getId()
+                            + ", tickCount=" + silence.tickCount
+                            + ", silencePos=" + silence.position()
+                            + ", botPos=" + sp.position()
+                            + ", mode=" + sp.gameMode.getGameModeForPlayer()
+                            + ", alive=" + sp.isAlive() + ")",
+                    doCleanup);
             IsDeathTestHelper.assertTrueWithCleanup(helper,
                     level.getBlockState(base.offset(1, 0, 0)).isAir()
                             || level.getBlockState(base.offset(1, 1, 0)).isAir(),

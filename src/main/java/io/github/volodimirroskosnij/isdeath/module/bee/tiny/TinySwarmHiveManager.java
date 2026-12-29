@@ -4,6 +4,7 @@ import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -15,6 +16,7 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -57,6 +59,8 @@ public final class TinySwarmHiveManager {
     private record CachedHiveCount(int count, long expiresAtTick) {
     }
 
+    private static final int MAX_CACHED_HIVE_ENTRIES = 256;
+
     private static final Map<ServerLevel, Map<BlockPos, Long>> HIVE_REPLENISH_COOLDOWNS =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<ServerLevel, Map<BlockPos, CachedHiveCount>> HIVE_COUNT_CACHE =
@@ -65,6 +69,21 @@ public final class TinySwarmHiveManager {
     private static volatile int totalActiveTinyBees;
 
     private TinySwarmHiveManager() {
+    }
+
+    public static synchronized void onServerStopping(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            HIVE_REPLENISH_COOLDOWNS.remove(level);
+            HIVE_COUNT_CACHE.remove(level);
+            ArrayList<Bee> removed = ACTIVE_TINY_BEES.remove(level);
+            if (removed != null) {
+                totalActiveTinyBees = Math.max(0, totalActiveTinyBees - removed.size());
+                removed.clear();
+            }
+        }
+        if (ACTIVE_TINY_BEES.isEmpty()) {
+            totalActiveTinyBees = 0;
+        }
     }
 
     public static synchronized void registerActiveTinyBee(ServerLevel level, Bee bee) {
@@ -108,6 +127,56 @@ public final class TinySwarmHiveManager {
             return List.of();
         }
         return findTinyBeesWithinLocked(level, origin, radius * radius);
+    }
+
+    /**
+     * Lock-free O(1) fast-path check whether any alive Tiny Bee exists within {@code radius} blocks
+     * of {@code center} (used by wild Pufik flocks to avoid settling on Tiny-Bee-infested flower meadows).
+     */
+    public static boolean hasTinyBeesNear(ServerLevel level, BlockPos center, double radius) {
+        if (totalActiveTinyBees == 0 || center == null) {
+            return false;
+        }
+        return hasTinyBeesNearLocked(
+                level,
+                center.getX() + 0.5,
+                center.getY() + 0.5,
+                center.getZ() + 0.5,
+                radius * radius
+        );
+    }
+
+    private static synchronized boolean hasTinyBeesNearLocked(
+            ServerLevel level,
+            double cx,
+            double cy,
+            double cz,
+            double radiusSqr
+    ) {
+        ArrayList<Bee> list = ACTIVE_TINY_BEES.get(level);
+        if (list == null || list.isEmpty()) {
+            return false;
+        }
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Bee candidate = list.get(i);
+            if (candidate.isRemoved() || !candidate.isAlive() || candidate.level() != level
+                    || !TinyBeeModule.isTinyBee(candidate)) {
+                int last = list.size() - 1;
+                if (i != last) {
+                    list.set(i, list.get(last));
+                }
+                list.remove(last);
+                totalActiveTinyBees = Math.max(0, totalActiveTinyBees - 1);
+                continue;
+            }
+            if (candidate.distanceToSqr(cx, cy, cz) <= radiusSqr) {
+                return true;
+            }
+        }
+        if (list.isEmpty()) {
+            ACTIVE_TINY_BEES.remove(level);
+        }
+        return false;
     }
 
     private static synchronized List<Bee> findTinyBeesWithinLocked(
@@ -309,7 +378,15 @@ public final class TinySwarmHiveManager {
             return cached.count;
         }
         int live = countLiveBeesForHive(level, hivePos);
-        map.put(hivePos.immutable(), new CachedHiveCount(live, now + HIVE_COUNT_CACHE_TTL_TICKS));
+        synchronized (map) {
+            if (map.size() >= MAX_CACHED_HIVE_ENTRIES) {
+                map.entrySet().removeIf(entry -> now >= entry.getValue().expiresAtTick);
+                if (map.size() >= MAX_CACHED_HIVE_ENTRIES) {
+                    map.clear();
+                }
+            }
+            map.put(hivePos.immutable(), new CachedHiveCount(live, now + HIVE_COUNT_CACHE_TTL_TICKS));
+        }
         return live;
     }
 
@@ -458,6 +535,10 @@ public final class TinySwarmHiveManager {
         }
 
         Vec3 spawnPos = findDrySpawnNearHive(level, hivePos, parent);
+        if (PhantomChickenManager.findNearestOwner(level, spawnPos.x, spawnPos.y, spawnPos.z, null) != null) {
+            putHiveCooldownBounded(cooldowns, hivePos.immutable(), now);
+            return false;
+        }
         Bee child = EntityType.BEE.create(level);
         if (child == null || !(child instanceof IsDeathMobData childData)) {
             return false;
@@ -486,7 +567,7 @@ public final class TinySwarmHiveManager {
         childData.isdeath$setModuleId(TinyBeeModule.ID);
         child.refreshDimensions();
 
-        cooldowns.put(hivePos.immutable(), now);
+        putHiveCooldownBounded(cooldowns, hivePos.immutable(), now);
         invalidateHiveCountCache(level, hivePos);
         level.playSound(null, hivePos, SoundEvents.BEEHIVE_EXIT, SoundSource.HOSTILE, 0.8f, 1.65f);
         level.sendParticles(
@@ -577,5 +658,17 @@ public final class TinySwarmHiveManager {
             }
         }
         return new Vec3(parent.getX(), parent.getY(), parent.getZ());
+    }
+
+    private static void putHiveCooldownBounded(Map<BlockPos, Long> cooldowns, BlockPos hivePos, long now) {
+        synchronized (cooldowns) {
+            if (cooldowns.size() >= MAX_CACHED_HIVE_ENTRIES) {
+                cooldowns.entrySet().removeIf(entry -> now - entry.getValue() >= REPLENISH_COOLDOWN_TICKS);
+                if (cooldowns.size() >= MAX_CACHED_HIVE_ENTRIES) {
+                    cooldowns.clear();
+                }
+            }
+            cooldowns.put(hivePos, now);
+        }
     }
 }

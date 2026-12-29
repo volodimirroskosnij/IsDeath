@@ -347,6 +347,7 @@ public final class PufikCargoHelper {
         private final int expectedChestCount;
         private final CompoundTag moduleState;
         private boolean loading;
+        private boolean invalidated;
 
         public PufikCargoContainer(Bee bee, PufikChestSide side, int chestCount, CompoundTag moduleState) {
             super(computeSlotCount(chestCount));
@@ -358,7 +359,7 @@ public final class PufikCargoHelper {
             loadContainerFromNbt(this.moduleState, this.side, this);
             this.loading = false;
             addListener(ignored -> {
-                if (!this.loading) {
+                if (!this.loading && !this.invalidated) {
                     saveContainerToNbt(this.moduleState, this.side, this);
                 }
             });
@@ -368,9 +369,21 @@ public final class PufikCargoHelper {
             return this.expectedChestCount;
         }
 
+        /**
+         * Permanently invalidates this container instance (used when upgrading 1->2 chests or
+         * upon Pufik death) so stale viewers cannot duplicate items or overwrite newer NBT state.
+         */
+        public void invalidate() {
+            this.invalidated = true;
+            this.loading = true;
+            clearContent();
+            this.loading = false;
+        }
+
         @Override
         public boolean stillValid(Player player) {
-            return this.bee.isAlive()
+            return !this.invalidated
+                    && this.bee.isAlive()
                     && !this.bee.isRemoved()
                     && PufikBeeModule.isPufikBee(this.bee)
                     && PufikBeeModule.getSideChestCount(this.bee, this.side) == this.expectedChestCount
@@ -398,7 +411,9 @@ public final class PufikCargoHelper {
         @Override
         public void stopOpen(Player player) {
             super.stopOpen(player);
-            saveContainerToNbt(this.moduleState, this.side, this);
+            if (!this.invalidated) {
+                saveContainerToNbt(this.moduleState, this.side, this);
+            }
             if (!this.bee.level().isClientSide) {
                 PufikBeeController.onChestViewerClosed(this.bee, this.moduleState, this.side, player);
                 this.bee.level().playSound(

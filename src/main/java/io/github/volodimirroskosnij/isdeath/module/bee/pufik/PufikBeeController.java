@@ -3,6 +3,9 @@ package io.github.volodimirroskosnij.isdeath.module.bee.pufik;
 import io.github.volodimirroskosnij.isdeath.mixin.LivingEntityAccessor;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -206,6 +210,12 @@ public final class PufikBeeController {
         getOrCreateRuntimeState(bee).flockStateLoaded = false;
         syncActionFlags(bee, state);
         syncCargoChestCounts(bee, state);
+        if (bee.level() instanceof ServerLevel serverLevel && state.getBoolean(TAG_TAMED)) {
+            PufikTamedRecallManager.syncTamedRecord(serverLevel, bee, state);
+            PufikRuntimeState rt = getOrCreateRuntimeState(bee);
+            rt.hasRecallChunk = true;
+            rt.lastRecallChunkLong = bee.chunkPosition().toLong();
+        }
     }
 
     public static boolean isOwner(CompoundTag state, Player player) {
@@ -382,13 +392,11 @@ public final class PufikBeeController {
         }
 
         // 4. Direct click on an installed 3D side chest opens that flank's 27- or 54-slot chest GUI
+        // Shared across players (matching vanilla chests/donkeys so friends on multiplayer can use cargo)
         if (tamed && hand == InteractionHand.MAIN_HAND && !player.isShiftKeyDown()) {
             PufikChestSide clickedSide = resolveClickedChestSide(bee, player, hitPos);
             if (clickedSide != null) {
                 if (!clientSide) {
-                    if (!isOwner(state, player)) {
-                        return InteractionResult.PASS;
-                    }
                     if (!openSideChestMenu(bee, player, state, clickedSide)) {
                         return InteractionResult.PASS;
                     }
@@ -415,6 +423,7 @@ public final class PufikBeeController {
                 boolean nowStaying = !state.getBoolean(TAG_STAYING);
                 state.putBoolean(TAG_STAYING, nowStaying);
                 syncActionFlags(bee, state);
+                PufikTamedRecallManager.syncTamedRecord(serverLevel, bee, state);
                 if (nowStaying) {
                     bee.getNavigation().stop();
                     bee.setDeltaMovement(Vec3.ZERO);
@@ -453,14 +462,17 @@ public final class PufikBeeController {
             return false;
         }
 
-        // Flush any existing single-chest items into NBT before upgrading 27 -> 54 slots
+        // Flush any existing single-chest items into NBT, then close viewers & invalidate the old
+        // container BEFORE upgrading 27 -> 54 slots so open GUIs cannot dupe items or clobber NBT
         flushSideCargoToNbt(bee, state, side);
+        PufikRuntimeState runtime = getOrCreateRuntimeState(bee);
+        closeAndInvalidateSideCargo(level, runtime, side);
+
         int nextCount = current + 1;
         state.putInt(side.getCountTag(), nextCount);
         syncCargoChestCounts(bee, state);
 
         // Recreate runtime container with upgraded slot count (27 -> 54) preserving all existing items
-        PufikRuntimeState runtime = getOrCreateRuntimeState(bee);
         PufikCargoHelper.PufikCargoContainer upgraded =
                 new PufikCargoHelper.PufikCargoContainer(bee, side, nextCount, state);
         if (side == PufikChestSide.LEFT) {
@@ -468,6 +480,7 @@ public final class PufikBeeController {
         } else {
             runtime.rightCargoContainer = upgraded;
         }
+        syncActionFlags(bee, state);
 
         level.playSound(null, bee.blockPosition(), SoundEvents.DONKEY_CHEST, SoundSource.NEUTRAL, 0.9f, 1.0f);
         spawnPufikAuraParticles(level, bee, ParticleTypes.HAPPY_VILLAGER, 8, 0.02);
@@ -531,6 +544,26 @@ public final class PufikBeeController {
     public static void flushCargoInventoriesToNbt(Bee bee, CompoundTag state) {
         flushSideCargoToNbt(bee, state, PufikChestSide.LEFT);
         flushSideCargoToNbt(bee, state, PufikChestSide.RIGHT);
+    }
+
+    /**
+     * Flushes all cargo &amp; flock NBT and closes/invalidates any open side-chest menus before
+     * moving a tamed Pufik across dimensions so items can never be lost or duplicated.
+     */
+    static void prepareForDimensionTransfer(ServerLevel level, Bee bee, CompoundTag state) {
+        PufikRuntimeState runtime = getOrCreateRuntimeState(bee);
+        runtime.transferringDimension = true;
+        flushCargoInventoriesToNbt(bee, state);
+        flushFlockStateToNbt(bee, state);
+        closeAndInvalidateSideCargo(level, runtime, PufikChestSide.LEFT);
+        closeAndInvalidateSideCargo(level, runtime, PufikChestSide.RIGHT);
+        syncActionFlags(bee, state);
+    }
+
+    static boolean isTransferringDimension(Bee bee) {
+        return bee instanceof IsDeathMobData data
+                && data.isdeath$getRuntimeData() instanceof PufikRuntimeState runtime
+                && runtime.transferringDimension;
     }
 
     private static void flushSideCargoToNbt(Bee bee, CompoundTag state, PufikChestSide side) {
@@ -619,13 +652,57 @@ public final class PufikBeeController {
         state.remove(PufikChestSide.RIGHT.getItemsTag());
         if (bee instanceof IsDeathMobData data
                 && data.isdeath$getRuntimeData() instanceof PufikRuntimeState runtime) {
-            runtime.leftCargoContainer = null;
-            runtime.rightCargoContainer = null;
-            runtime.leftOpenViewerIds.clear();
-            runtime.rightOpenViewerIds.clear();
+            if (bee.level() instanceof ServerLevel serverLevel) {
+                closeAndInvalidateSideCargo(serverLevel, runtime, PufikChestSide.LEFT);
+                closeAndInvalidateSideCargo(serverLevel, runtime, PufikChestSide.RIGHT);
+            } else {
+                if (runtime.leftCargoContainer != null) {
+                    runtime.leftCargoContainer.invalidate();
+                }
+                if (runtime.rightCargoContainer != null) {
+                    runtime.rightCargoContainer.invalidate();
+                }
+                runtime.leftCargoContainer = null;
+                runtime.rightCargoContainer = null;
+                runtime.leftOpenViewerIds.clear();
+                runtime.rightOpenViewerIds.clear();
+            }
         }
         syncActionFlags(bee, state);
         syncCargoChestCounts(bee, state);
+    }
+
+    private static void closeAndInvalidateSideCargo(
+            ServerLevel level,
+            PufikRuntimeState runtime,
+            PufikChestSide side
+    ) {
+        PufikCargoHelper.PufikCargoContainer oldContainer = side == PufikChestSide.LEFT
+                ? runtime.leftCargoContainer
+                : runtime.rightCargoContainer;
+        Set<UUID> viewers = side == PufikChestSide.LEFT
+                ? runtime.leftOpenViewerIds
+                : runtime.rightOpenViewerIds;
+        if (oldContainer != null) {
+            oldContainer.invalidate();
+        }
+        if (!viewers.isEmpty()) {
+            List<UUID> snapshot = new ArrayList<>(viewers);
+            viewers.clear();
+            for (UUID viewerId : snapshot) {
+                Player viewer = level.getPlayerByUUID(viewerId);
+                if (viewer instanceof ServerPlayer serverPlayer
+                        && serverPlayer.containerMenu instanceof ChestMenu menu
+                        && menu.getContainer() == oldContainer) {
+                    serverPlayer.closeContainer();
+                }
+            }
+        }
+        if (side == PufikChestSide.LEFT) {
+            runtime.leftCargoContainer = null;
+        } else {
+            runtime.rightCargoContainer = null;
+        }
     }
 
     private static void dropSideCargo(Bee bee, CompoundTag state, PufikChestSide side, int count) {
@@ -712,6 +789,10 @@ public final class PufikBeeController {
             state.putBoolean(TAG_HAS_MEADOW, false);
             state.putString(TAG_FLOCK_MODE, MODE_MIGRATING);
             syncActionFlags(bee, state);
+            PufikTamedRecallManager.syncTamedRecord(level, bee, state);
+            PufikRuntimeState rt = getOrCreateRuntimeState(bee);
+            rt.hasRecallChunk = true;
+            rt.lastRecallChunkLong = bee.chunkPosition().toLong();
             bee.heal(HAND_FLOWER_HEAL_AMOUNT);
             level.playSound(null, bee.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
                     SoundSource.NEUTRAL, 1.1f, 1.2f);
@@ -821,6 +902,17 @@ public final class PufikBeeController {
         // Periodically prune any stale chest-open viewer state so lids never stay stuck open
         if (bee.level() instanceof ServerLevel serverLevel && Math.floorMod(bee.tickCount + bee.getId(), 10) == 0) {
             pruneDisconnectedChestViewers(serverLevel, bee, state);
+        }
+
+        // Keep persistent recall chunk coordinates synchronized whenever a tamed Pufik crosses chunk borders
+        if (bee.level() instanceof ServerLevel serverLevel && PufikBeeModule.isTamed(bee)) {
+            PufikRuntimeState recallRt = getOrCreateRuntimeState(bee);
+            long chunkLong = bee.chunkPosition().toLong();
+            if (!recallRt.hasRecallChunk || recallRt.lastRecallChunkLong != chunkLong) {
+                recallRt.hasRecallChunk = true;
+                recallRt.lastRecallChunkLong = chunkLong;
+                PufikTamedRecallManager.syncTamedRecord(serverLevel, bee, state);
+            }
         }
 
         // Break intersecting leaves: every tick when ridden or colliding, throttled while actively flying below sky ceiling
@@ -941,6 +1033,9 @@ public final class PufikBeeController {
      * (both during autonomous flight and while ridden) so it smoothly clears tree canopies.
      */
     public static int breakIntersectingLeaves(ServerLevel level, Bee bee) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            return 0;
+        }
         Vec3 vel = bee.getDeltaMovement();
         boolean activeMotion = bee.isVehicle()
                 || bee.horizontalCollision

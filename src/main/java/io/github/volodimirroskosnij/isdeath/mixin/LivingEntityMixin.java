@@ -7,6 +7,7 @@ import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenManager;
 import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderController;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.TagKey;
@@ -38,6 +39,9 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
 
     @Unique
     private boolean isdeath$cleanedUp;
+
+    @Unique
+    private boolean isdeath$permanentlyRemoved;
 
     @Unique
     private boolean isdeath$totemBanned;
@@ -190,6 +194,13 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
         if (self.level().isClientSide) {
             return;
         }
+        if (self instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.onInterceptLethalDamage(mob, source)) {
+                cir.setReturnValue(true);
+                return;
+            }
+        }
         Boolean handled = TotemBlessingService.tryConsumeTotemProtection(self, source);
         if (handled != null) {
             cir.setReturnValue(handled);
@@ -199,6 +210,10 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
     @Inject(method = "shouldDropLoot", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlAllLootDrops(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                cir.setReturnValue(false);
+                return;
+            }
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsAllDrops(mob)) {
                 cir.setReturnValue(false);
@@ -209,6 +224,10 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
     @Inject(method = "shouldDropExperience", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlExperienceDrops(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                cir.setReturnValue(false);
+                return;
+            }
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsAllDrops(mob)) {
                 cir.setReturnValue(false);
@@ -219,6 +238,10 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
     @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
     private void isdeath$cancelAllDeathLoot(DamageSource source, CallbackInfo ci) {
         if ((Object) this instanceof Mob mob) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                ci.cancel();
+                return;
+            }
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsAllDrops(mob)) {
                 ci.cancel();
@@ -226,9 +249,26 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
         }
     }
 
+    @Inject(method = "dropEquipment", at = @At("TAIL"))
+    private void isdeath$dropModuleEquipment(CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob && !mob.level().isClientSide) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                return;
+            }
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.preventsAllDrops(mob)) {
+                module.onDropEquipment(mob);
+            }
+        }
+    }
+
     @Inject(method = "dropExperience", at = @At("HEAD"), cancellable = true)
     private void isdeath$cancelAllDeathExperience(CallbackInfo ci) {
         if ((Object) this instanceof Mob mob) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                ci.cancel();
+                return;
+            }
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsAllDrops(mob)) {
                 ci.cancel();
@@ -244,6 +284,11 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
             return;
         }
         if ((Object) this instanceof Mob mob && !mob.level().isClientSide) {
+            if (PhantomChickenManager.isPhantom(mob)) {
+                PhantomChickenManager.vanishPhantom(mob);
+                cir.setReturnValue(false);
+                return;
+            }
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null) {
                 Boolean handled = module.interceptHurt(mob, source, amount);
@@ -428,12 +473,30 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
 
     @Inject(method = "die", at = @At("HEAD"))
     private void isdeath$cleanupOnDeath(DamageSource source, CallbackInfo ci) {
+        isdeath$notifyPermanentRemoval(source);
         isdeath$cleanupActiveModule();
     }
 
     @Inject(method = "remove", at = @At("HEAD"))
     private void isdeath$cleanupOnRemove(Entity.RemovalReason reason, CallbackInfo ci) {
+        if (reason != null && reason.shouldDestroy()) {
+            isdeath$notifyPermanentRemoval(null);
+        }
         isdeath$cleanupActiveModule();
+    }
+
+    @Unique
+    private void isdeath$notifyPermanentRemoval(DamageSource deathSource) {
+        if (this.isdeath$permanentlyRemoved) {
+            return;
+        }
+        if ((Object) this instanceof Mob mob && mob instanceof IsDeathMobData data && !mob.level().isClientSide) {
+            this.isdeath$permanentlyRemoved = true;
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                module.onPermanentRemoval(mob, data.isdeath$getModuleState(), deathSource);
+            }
+        }
     }
 
     @Unique

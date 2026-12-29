@@ -135,6 +135,9 @@ public final class MinminHordeManager {
                 }
             }
         }
+        if (HORDES_BY_LEVEL.isEmpty()) {
+            totalActiveMinmins = 0;
+        }
     }
 
     public static synchronized HordeRecord register(

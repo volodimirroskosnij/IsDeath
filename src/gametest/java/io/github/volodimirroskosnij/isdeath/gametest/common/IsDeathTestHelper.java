@@ -18,6 +18,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -151,6 +152,7 @@ public final class IsDeathTestHelper {
 
     public static void discardLooseEntitiesInBox(ServerLevel level, AABB box) {
         level.getEntitiesOfClass(ItemEntity.class, box).forEach(Entity::discard);
+        level.getEntitiesOfClass(ExperienceOrb.class, box).forEach(Entity::discard);
         level.getEntitiesOfClass(Projectile.class, box).forEach(Entity::discard);
         level.getEntitiesOfClass(FallingBlockEntity.class, box).forEach(Entity::discard);
         level.getEntitiesOfClass(PrimedTnt.class, box).forEach(Entity::discard);

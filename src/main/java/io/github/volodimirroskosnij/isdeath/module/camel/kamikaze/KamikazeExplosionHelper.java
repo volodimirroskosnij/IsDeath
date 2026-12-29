@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -95,9 +96,10 @@ public final class KamikazeExplosionHelper {
         Vec3 origin = new Vec3(mob.getX(), mob.getY() + 0.5, mob.getZ());
         int count = getExplosionCount(active);
         float power = getExplosionPower(active);
-        Level.ExplosionInteraction interaction = active
-                ? Level.ExplosionInteraction.BLOCK
-                : Level.ExplosionInteraction.TNT;
+        boolean mobGriefing = level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        Level.ExplosionInteraction interaction = !mobGriefing
+                ? Level.ExplosionInteraction.NONE
+                : (active ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.TNT);
         List<Vec3> offsets = computeClusterOffsets(active);
 
         // Discard first so self-hitbox and re-entrant damage callbacks cannot fire mid-cluster

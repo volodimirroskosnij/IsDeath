@@ -189,4 +189,16 @@ public final class SurpriseLlamaModule extends LlamaModule {
     public void onLlamaSpitTick(Mob owner, LlamaSpit spit) {
         SurpriseLlamaController.tickSpitTrail(spit);
     }
+
+    @Override
+    public void initPhantomVisualState(Mob mob) {
+        if (mob instanceof IsDeathMobData data) {
+            data.isdeath$setActionFlags(packActionFlags(false, MAX_SIDE_FLASKS, false));
+        }
+    }
+
+    @Override
+    public byte sanitizePhantomVisualActionFlags(Mob mob, byte currentFlags) {
+        return (byte) (currentFlags & ACTION_FLASKS_MASK);
+    }
 }

@@ -70,7 +70,7 @@ public final class CowGuardianGeoModel extends GeoModel<CowGuardianGeoAnimatable
             head.setRotZ(0.0f);
         }
 
-        int variant = SektantCowModule.getGuardianVariant(entity);
+        int variant = SektantCowModule.getVisualGuardianVariant(entity);
         if (variant != this.lastAppliedVariant && this.cachedOptionalBones != null) {
             boolean[] mask = SektantCowRendererSupport.getVisibilityMask(variant);
             CoreGeoBone[] bones = this.cachedOptionalBones;

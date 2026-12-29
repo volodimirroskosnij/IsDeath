@@ -42,8 +42,8 @@ public abstract class LlamaSpitMixin {
                     this.isdeath$cachedOwner = mob;
                     this.isdeath$cachedOwnerModule = ModuleRegistry.getActiveModule(mob);
                 }
-            } else if (!self.level().isClientSide || self.tickCount >= 2) {
-                // On server owner is always known immediately; on client allow 2 ticks for owner sync
+            } else if (self.tickCount >= 4) {
+                // Allow a few ticks for owner sync or chunk reload before locking null
                 this.isdeath$ownerResolved = true;
             }
         }

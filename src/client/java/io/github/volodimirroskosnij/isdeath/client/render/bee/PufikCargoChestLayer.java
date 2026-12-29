@@ -203,7 +203,7 @@ public final class PufikCargoChestLayer extends RenderLayer<Bee, BeeModel<Bee>> 
     ) {
         if (bee.isInvisible()
                 || !(bee instanceof IsDeathMobData data)
-                || !PufikBeeModule.ID.equals(data.isdeath$getModuleId())) {
+                || !PufikBeeModule.ID.equals(data.isdeath$getVisualModuleId())) {
             return;
         }
         int packed = data.isdeath$getModuleInt();

@@ -11,11 +11,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.volodimirroskosnij.isdeath.IsDeath;
+import io.github.volodimirroskosnij.isdeath.client.IsDeathClient;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.ChickenStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.creeper.CreeperStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
@@ -79,7 +81,10 @@ class ModContractAndIntegrityTest {
         JsonArray mainEntries = entrypoints.getAsJsonArray("main");
         assertEquals(1, mainEntries.size());
         assertEquals(IsDeath.class.getName(), mainEntries.get(0).getAsString());
-        assertFalse(entrypoints.has("client"), "Empty client entrypoint must not be registered");
+        JsonArray clientEntries = entrypoints.getAsJsonArray("client");
+        assertNotNull(clientEntries, "Client networking entrypoint must be registered");
+        assertEquals(1, clientEntries.size());
+        assertEquals(IsDeathClient.class.getName(), clientEntries.get(0).getAsString());
 
         JsonObject depends = modJson.getAsJsonObject("depends");
         assertEquals("~1.20.1", depends.get("minecraft").getAsString());
@@ -209,6 +214,10 @@ class ModContractAndIntegrityTest {
         assertFalse(bare.passesThroughProjectiles(null));
         assertFalse(bare.isImmuneToAllEffects(null));
         assertFalse(bare.isInvulnerableToDamageSource(null, null));
+        assertFalse(bare.isProtectedFromPhantomization(null));
+        assertEquals((byte) 0, bare.sanitizePhantomVisualActionFlags(null, (byte) 0x7F));
+        assertEquals(42, bare.sanitizePhantomVisualModuleInt(null, 42));
+        assertNull(ModuleRegistry.getVisualModule(null));
     }
 
     @Test
@@ -228,7 +237,8 @@ class ModContractAndIntegrityTest {
                 new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID),
                 new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID),
                 new CreeperStubModule(CreeperStubModule.STUB_1_ID),
-                new CreeperStubModule(CreeperStubModule.STUB_2_ID)
+                new CreeperStubModule(CreeperStubModule.STUB_2_ID),
+                new ChickenStubModule(ChickenStubModule.STUB_1_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -239,6 +249,7 @@ class ModContractAndIntegrityTest {
             assertEquals(10.0f, stub.adjustIncomingDamageAfterMagic(null, null, 10.0f), 1e-6f);
             assertNull(stub.interceptHurt(null, null, 5.0f));
             assertFalse(stub.blocksTargetAcquisition(null));
+            assertFalse(stub.isProtectedFromPhantomization(null));
             assertFalse(stub.supports(null));
         }
 
@@ -258,6 +269,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID).supportsEntityType(EntityType.SPIDER));
         assertTrue(new CreeperStubModule(CreeperStubModule.STUB_1_ID).supportsEntityType(EntityType.CREEPER));
         assertFalse(new CreeperStubModule(CreeperStubModule.STUB_1_ID).supportsEntityType(EntityType.ZOMBIE));
+        assertTrue(new ChickenStubModule(ChickenStubModule.STUB_1_ID).supportsEntityType(EntityType.CHICKEN));
+        assertFalse(new ChickenStubModule(ChickenStubModule.STUB_1_ID).supportsEntityType(EntityType.PARROT));
     }
 
     @Test
@@ -325,7 +338,11 @@ class ModContractAndIntegrityTest {
 
         assertEquals((byte) 0, stubData.isdeath$getActionFlags());
         assertEquals(0, stubData.isdeath$getModuleInt());
+        assertNull(stubData.isdeath$getVisualModuleId());
         assertNull(stubData.isdeath$resolveActiveModule(null));
+        assertNull(stubData.isdeath$resolveVisualModule(null));
+        assertFalse(stubData.isdeath$isPhantom());
+        assertNull(stubData.isdeath$getPhantomOwner());
     }
 
     private static void verifyMixinConfigParity(Path configPath, String arrayKey, Path sourceDir) throws IOException {

@@ -155,10 +155,14 @@ public final class GridPngExporter {
     }
 
     private static Path resolveUniquePath(Path outputDir, String baseName) {
-        Path candidate = outputDir.resolve(baseName + ".png");
+        Path normalizedDir = outputDir.toAbsolutePath().normalize();
+        Path candidate = normalizedDir.resolve(baseName + ".png").normalize();
+        if (!candidate.startsWith(normalizedDir)) {
+            throw new IllegalArgumentException("Refusing to write PNG outside outputDir: " + candidate);
+        }
         int suffix = 1;
         while (Files.exists(candidate)) {
-            candidate = outputDir.resolve(baseName + "_" + suffix + ".png");
+            candidate = normalizedDir.resolve(baseName + "_" + suffix + ".png").normalize();
             suffix++;
         }
         return candidate;

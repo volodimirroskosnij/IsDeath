@@ -3,6 +3,8 @@ package io.github.volodimirroskosnij.isdeath.module.cat.freak;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.level.Level;
@@ -22,6 +24,18 @@ public final class FreakCatVictimTracker {
     private static volatile int activeClientGrabs;
 
     private FreakCatVictimTracker() {
+    }
+
+    public static synchronized void onServerStopping(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            Map<Integer, Cat> removed = SERVER_BY_LEVEL.remove(level);
+            if (removed != null) {
+                activeServerGrabs = Math.max(0, activeServerGrabs - removed.size());
+            }
+        }
+        if (SERVER_BY_LEVEL.isEmpty()) {
+            activeServerGrabs = 0;
+        }
     }
 
     public static synchronized void registerServerGrab(Cat cat, LivingEntity victim) {
@@ -125,6 +139,11 @@ public final class FreakCatVictimTracker {
                 activeClientGrabs++;
             }
         }
+    }
+
+    public static synchronized void clearClientGrabs() {
+        CLIENT_BY_LEVEL.clear();
+        activeClientGrabs = 0;
     }
 
     @Nullable

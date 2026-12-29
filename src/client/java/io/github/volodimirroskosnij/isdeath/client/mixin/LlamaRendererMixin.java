@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Delegates rendering of Minigun Llama and Surprise Llama to their GeckoLib 4 renderers via a single
- * cached {@link ModuleRegistry#getActiveModule} dispatch while leaving regular/stub llamas on vanilla.
+ * cached {@link ModuleRegistry#getVisualModule} dispatch while leaving regular/stub llamas on vanilla.
  */
 @Mixin(LlamaRenderer.class)
 public abstract class LlamaRendererMixin implements CustomMobRendererHook {
@@ -58,12 +58,12 @@ public abstract class LlamaRendererMixin implements CustomMobRendererHook {
         if (!(entity instanceof Llama llama)) {
             return false;
         }
-        MobModule active = ModuleRegistry.getActiveModule(llama);
-        if (active instanceof MinigunLlamaModule && this.isdeath$minigunRenderer != null) {
+        MobModule visual = ModuleRegistry.getVisualModule(llama);
+        if (visual instanceof MinigunLlamaModule && this.isdeath$minigunRenderer != null) {
             this.isdeath$minigunRenderer.render(llama, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             return true;
         }
-        if (active instanceof SurpriseLlamaModule && this.isdeath$surpriseRenderer != null) {
+        if (visual instanceof SurpriseLlamaModule && this.isdeath$surpriseRenderer != null) {
             this.isdeath$surpriseRenderer.render(llama, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             return true;
         }

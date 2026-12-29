@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -290,7 +291,7 @@ final class MoleTunnelPlanner {
             BlockPos pos,
             boolean allowProtected
     ) {
-        if (!level.isLoaded(pos)) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) || !level.isLoaded(pos)) {
             return false;
         }
         double cx = pos.getX() + 0.5;

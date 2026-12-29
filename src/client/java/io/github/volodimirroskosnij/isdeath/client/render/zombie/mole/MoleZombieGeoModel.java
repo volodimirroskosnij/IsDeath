@@ -49,8 +49,10 @@ public final class MoleZombieGeoModel extends GeoModel<MoleZombieGeoAnimatable> 
         if (modelData != null) {
             float clampedYaw = MoleRendererSupport.clampHeadYaw(modelData.netHeadYaw());
             float clampedPitch = MoleRendererSupport.clampHeadPitch(modelData.headPitch());
-            head.setRotY(head.getRotY() + clampedYaw * Mth.DEG_TO_RAD);
-            head.setRotX(head.getRotX() + clampedPitch * Mth.DEG_TO_RAD);
+            // Absolute assignment prevents GeckoLib's markRotationAsChanged() from accumulating across frames
+            head.setRotY(clampedYaw * Mth.DEG_TO_RAD);
+            head.setRotX(clampedPitch * Mth.DEG_TO_RAD);
+            head.setRotZ(0.0f);
         }
     }
 }

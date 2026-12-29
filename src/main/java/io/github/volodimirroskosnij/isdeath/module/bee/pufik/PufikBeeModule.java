@@ -3,6 +3,7 @@ package io.github.volodimirroskosnij.isdeath.module.bee.pufik;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -148,6 +149,20 @@ public final class PufikBeeModule extends BeeModule {
     }
 
     @Override
+    public boolean isProtectedFromPhantomization(Mob mob) {
+        if (isTamed(mob)) {
+            return true;
+        }
+        return mob instanceof IsDeathMobData data
+                && data.isdeath$getModuleState().getBoolean("tamed");
+    }
+
+    @Override
+    public byte sanitizePhantomVisualActionFlags(Mob mob, byte currentFlags) {
+        return (byte) (currentFlags & ACTION_FLAG_SADDLED);
+    }
+
+    @Override
     public boolean shouldResetVanillaAi() {
         return true;
     }
@@ -192,6 +207,26 @@ public final class PufikBeeModule extends BeeModule {
         if (mob instanceof Bee bee) {
             PufikBeeController.flushCargoInventoriesToNbt(bee, state);
             PufikBeeController.flushFlockStateToNbt(bee, state);
+            if (bee.level() instanceof ServerLevel serverLevel) {
+                PufikTamedRecallManager.syncTamedRecord(serverLevel, bee, state);
+            }
+        }
+    }
+
+    @Override
+    public void onCleanup(Mob mob, CompoundTag state) {
+        if (mob instanceof Bee bee
+                && bee.level() instanceof ServerLevel serverLevel
+                && !PufikBeeController.isTransferringDimension(bee)
+                && bee.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) {
+            PufikTamedRecallManager.syncTamedRecord(serverLevel, bee, state);
+        }
+    }
+
+    @Override
+    public void onPermanentRemoval(Mob mob, CompoundTag state, @Nullable DamageSource deathSource) {
+        if (mob instanceof Bee bee && bee.level() instanceof ServerLevel serverLevel) {
+            PufikTamedRecallManager.removeTamedRecord(serverLevel, bee);
         }
     }
 
@@ -230,12 +265,15 @@ public final class PufikBeeModule extends BeeModule {
     }
 
     @Override
-    public void onCustomDeathLoot(Mob mob, DamageSource source, int lootingLevel, boolean hitByPlayer) {
-        if (isSaddled(mob)) {
-            mob.spawnAtLocation(new ItemStack(Items.SADDLE));
-        }
+    public void onDropEquipment(Mob mob) {
         if (mob instanceof Bee bee && mob instanceof IsDeathMobData data) {
-            PufikBeeController.dropCargoOnDeath(bee, data.isdeath$getModuleState());
+            CompoundTag state = data.isdeath$getModuleState();
+            if (isSaddled(bee) || state.getBoolean(PufikBeeController.TAG_SADDLED)) {
+                state.putBoolean(PufikBeeController.TAG_SADDLED, false);
+                bee.spawnAtLocation(new ItemStack(Items.SADDLE));
+                PufikBeeController.syncActionFlags(bee, state);
+            }
+            PufikBeeController.dropCargoOnDeath(bee, state);
         }
     }
 

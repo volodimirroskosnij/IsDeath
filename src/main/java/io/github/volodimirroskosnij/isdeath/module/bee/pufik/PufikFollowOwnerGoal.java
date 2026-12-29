@@ -10,6 +10,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.Bee;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +27,37 @@ public final class PufikFollowOwnerGoal extends Goal {
     private static final double FAST_FOLLOW_DISTANCE = 14.0;
     private static final double CLOSE_FOLLOW_SPEED = 0.34;
     private static final double FAR_FOLLOW_SPEED = 0.54;
+    private static final double PUFIK_BOX_HALF_WIDTH = 0.35 * PufikBeeModule.SCALE;
+    private static final double PUFIK_BOX_HEIGHT = 0.6 * PufikBeeModule.SCALE;
+
+    /** Overhead offsets relative to {@code owner.getY() + owner.getBbHeight()}. */
+    private static final double[][] OVERHEAD_TELEPORT_OFFSETS = {
+            {0.0, 2.5, 0.0},
+            {3.5, 2.0, 0.0},
+            {-3.5, 2.0, 0.0},
+            {0.0, 2.0, 3.5},
+            {0.0, 2.0, -3.5},
+            {3.5, 2.5, 3.5},
+            {-3.5, 2.5, -3.5},
+            {3.5, 2.5, -3.5},
+            {-3.5, 2.5, 3.5},
+            {0.0, 4.5, 0.0},
+            {5.0, 2.5, 0.0},
+            {-5.0, 2.5, 0.0},
+            {0.0, 2.5, 5.0},
+            {0.0, 2.5, -5.0},
+            {0.0, 7.5, 0.0},
+            {0.0, 11.0, 0.0}
+    };
+
+    /** Ground-level / cave offsets relative to {@code owner.getY()}. */
+    private static final double[][] GROUND_TELEPORT_OFFSETS = {
+            {3.2, 0.1, 0.0},
+            {-3.2, 0.1, 0.0},
+            {0.0, 0.1, 3.2},
+            {0.0, 0.1, -3.2},
+            {0.0, 0.1, 0.0}
+    };
 
     private final Bee bee;
     @Nullable
@@ -83,7 +115,10 @@ public final class PufikFollowOwnerGoal extends Goal {
 
         double distSqr = this.bee.distanceToSqr(owner);
         if (distSqr > TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
-            if (tryTeleportNearOwner(level, owner)) {
+            if (tryTeleportNearOwner(level, this.bee, owner)) {
+                if (this.bee instanceof IsDeathMobData data) {
+                    PufikTamedRecallManager.syncTamedRecord(level, this.bee, data.isdeath$getModuleState());
+                }
                 return;
             }
         }
@@ -137,36 +172,91 @@ public final class PufikFollowOwnerGoal extends Goal {
         }
     }
 
-    private boolean tryTeleportNearOwner(ServerLevel level, Player owner) {
-        double[][] offsets = {
-                {0.0, 3.0, 0.0},
-                {3.5, 2.5, 0.0},
-                {-3.5, 2.5, 0.0},
-                {0.0, 2.5, 3.5},
-                {0.0, 2.5, -3.5},
-                {0.0, 5.0, 0.0}
-        };
-        for (double[] off : offsets) {
-            double tx = owner.getX() + off[0];
-            double ty = owner.getY() + owner.getBbHeight() + off[1];
-            double tz = owner.getZ() + off[2];
-            BlockPos pos = BlockPos.containing(tx, ty, tz);
-            if (!level.isLoaded(pos) || BeeModule.isPositionNearFluid(level, tx, ty, tz)) {
-                continue;
-            }
-            AABB shifted = this.bee.getBoundingBox().move(
-                    tx - this.bee.getX(),
-                    ty - this.bee.getY(),
-                    tz - this.bee.getZ()
-            );
-            if (level.noCollision(this.bee, shifted)) {
-                this.bee.moveTo(tx, ty, tz, owner.getYRot(), 0.0f);
-                this.bee.setDeltaMovement(Vec3.ZERO);
-                this.bee.getNavigation().stop();
-                return true;
+    /**
+     * Teleports a loaded tamed Pufik to a safe, collision-free, fluid-free landing spot near {@code owner}.
+     */
+    public static boolean tryTeleportNearOwner(ServerLevel level, Bee bee, Player owner) {
+        Vec3 landing = findSafeTeleportPos(level, owner, bee);
+        if (landing == null) {
+            return false;
+        }
+        teleportBeeTo(bee, owner, landing);
+        return true;
+    }
+
+    /**
+     * Finds a safe landing position near {@code owner} using Pufik's 4.0x bounding box
+     * (usable even before a distant bee's chunk is force-loaded).
+     */
+    @Nullable
+    public static Vec3 findSafeTeleportPos(ServerLevel level, Player owner) {
+        return findSafeTeleportPos(level, owner, null);
+    }
+
+    @Nullable
+    private static Vec3 findSafeTeleportPos(ServerLevel level, Player owner, @Nullable Bee bee) {
+        double overheadBaseY = owner.getY() + owner.getBbHeight();
+        for (double[] off : OVERHEAD_TELEPORT_OFFSETS) {
+            Vec3 candidate = testLandingPos(level, owner, bee,
+                    owner.getX() + off[0], overheadBaseY + off[1], owner.getZ() + off[2]);
+            if (candidate != null) {
+                return candidate;
             }
         }
-        return false;
+        double groundBaseY = owner.getY();
+        for (double[] off : GROUND_TELEPORT_OFFSETS) {
+            Vec3 candidate = testLandingPos(level, owner, bee,
+                    owner.getX() + off[0], groundBaseY + off[1], owner.getZ() + off[2]);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Vec3 testLandingPos(
+            ServerLevel level,
+            Player owner,
+            @Nullable Bee bee,
+            double tx,
+            double ty,
+            double tz
+    ) {
+        if (ty <= level.getMinBuildHeight() + 1.0 || ty + PUFIK_BOX_HEIGHT >= level.getMaxBuildHeight() - 1.0) {
+            return null;
+        }
+        // Never warp a Pufik onto the Nether bedrock roof when the owner is underneath it
+        if (level.dimension() == Level.NETHER && owner.getY() < 126.0 && ty + PUFIK_BOX_HEIGHT >= 126.5) {
+            return null;
+        }
+        BlockPos pos = BlockPos.containing(tx, ty, tz);
+        if (!level.isLoaded(pos)
+                || !level.isPositionEntityTicking(pos)
+                || BeeModule.isPositionNearFluid(level, tx, ty, tz)) {
+            return null;
+        }
+        AABB candidateBox = bee != null
+                ? bee.getBoundingBox().move(tx - bee.getX(), ty - bee.getY(), tz - bee.getZ())
+                : new AABB(
+                        tx - PUFIK_BOX_HALF_WIDTH, ty, tz - PUFIK_BOX_HALF_WIDTH,
+                        tx + PUFIK_BOX_HALF_WIDTH, ty + PUFIK_BOX_HEIGHT, tz + PUFIK_BOX_HALF_WIDTH
+                );
+        return level.noCollision(bee != null ? bee : owner, candidateBox) ? new Vec3(tx, ty, tz) : null;
+    }
+
+    /**
+     * Moves {@code bee} cleanly to {@code landing}, resetting motion, fall distance, and navigation.
+     */
+    public static void teleportBeeTo(Bee bee, Player owner, Vec3 landing) {
+        bee.teleportTo(landing.x, landing.y, landing.z);
+        bee.setYRot(owner.getYRot());
+        bee.setYBodyRot(owner.getYRot());
+        bee.setYHeadRot(owner.getYRot());
+        bee.setXRot(0.0f);
+        bee.setDeltaMovement(Vec3.ZERO);
+        bee.fallDistance = 0.0f;
+        bee.getNavigation().stop();
     }
 
     @Nullable

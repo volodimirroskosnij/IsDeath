@@ -1,6 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.module.cat.freak;
 
 import java.util.UUID;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,10 @@ final class FreakCatRuntimeState {
     boolean victimPrevNoAi;
     boolean snapFxPlayed;
     boolean killExecuted;
+    boolean revengeDeathTriggered;
+    boolean dieAfterCutscene;
+    @Nullable
+    DamageSource pendingDeathSource;
 
     FreakCatRuntimeState() {
     }

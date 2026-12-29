@@ -13,6 +13,11 @@ import io.github.volodimirroskosnij.isdeath.client.render.camel.kamikaze.Kamikaz
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.chicken.magnet.MagnetChickenGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.chicken.magnet.MagnetChickenGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.chicken.magnet.MagnetChickenRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.chicken.magnet.MagnetHeadGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.chicken.magnet.MagnetHeadGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.CowGuardianGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.cow.SacredCowGeoAnimatable;
@@ -49,7 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 /**
- * Unified cross-mob client rendering contract tests covering all 4 GeckoLib models,
+ * Unified cross-mob client rendering contract tests covering all GeckoLib models,
  * +/-180 degree yaw/pitch wrap-around safety across every custom mob, Pufik 3D saddle baking,
  * {@link CustomMobRendererHook} default behavior, and zero-orphan client asset verification.
  */
@@ -102,6 +107,10 @@ class CrossMobClientRenderContractTest {
                         <= MinminSpiderRendererSupport.MAX_HEAD_YAW_DEG);
                 assertTrue(Math.abs(MinminSpiderRendererSupport.clampHeadPitch(angle))
                         <= MinminSpiderRendererSupport.MAX_HEAD_PITCH_DEG);
+                assertTrue(Math.abs(MagnetChickenRendererSupport.clampHeadYaw(angle))
+                        <= MagnetChickenRendererSupport.MAX_HEAD_YAW_DEG);
+                assertTrue(Math.abs(MagnetChickenRendererSupport.clampHeadPitch(angle))
+                        <= MagnetChickenRendererSupport.MAX_HEAD_PITCH_DEG);
             }));
         }
         return tests.stream();
@@ -118,6 +127,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(2.0f, SektantCowRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, FreakCatRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, MinminSpiderRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
+        assertEquals(2.0f, MagnetChickenRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
 
         // +355 deg == -5 deg
         assertEquals(-5.0f, MoleRendererSupport.clampHeadYaw(355.0f), 1e-4f);
@@ -128,6 +138,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(-5.0f, SektantCowRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, FreakCatRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, MinminSpiderRendererSupport.clampHeadYaw(355.0f), 1e-4f);
+        assertEquals(-5.0f, MagnetChickenRendererSupport.clampHeadYaw(355.0f), 1e-4f);
 
         // +/-360 deg == 0 deg
         assertEquals(0.0f, MoleRendererSupport.clampHeadYaw(360.0f), 1e-4f);
@@ -138,6 +149,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(0.0f, SektantCowRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, FreakCatRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
         assertEquals(0.0f, MinminSpiderRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
+        assertEquals(0.0f, MagnetChickenRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
     }
 
     @Test
@@ -162,6 +174,10 @@ class CrossMobClientRenderContractTest {
         FreakCatGeoModel freakCatModel = new FreakCatGeoModel();
         MinminSpiderGeoAnimatable minminAnim = new MinminSpiderGeoAnimatable();
         MinminSpiderGeoModel minminModel = new MinminSpiderGeoModel();
+        MagnetChickenGeoAnimatable magnetAnim = new MagnetChickenGeoAnimatable();
+        MagnetChickenGeoModel magnetModel = new MagnetChickenGeoModel();
+        MagnetHeadGeoAnimatable magnetHeadAnim = new MagnetHeadGeoAnimatable();
+        MagnetHeadGeoModel magnetHeadModel = new MagnetHeadGeoModel();
 
         List<ResourceLocation> expected = new java.util.ArrayList<>(List.of(
                 moleModel.getModelResource(moleAnim),
@@ -202,6 +218,15 @@ class CrossMobClientRenderContractTest {
                 minminModel.getTextureResource(minminAnim),
                 minminModel.getAnimationResource(minminAnim),
                 MinminSpiderRendererSupport.GLOW_TEXTURE,
+                magnetModel.getModelResource(magnetAnim),
+                magnetModel.getTextureResource(magnetAnim),
+                magnetModel.getAnimationResource(magnetAnim),
+                MagnetChickenRendererSupport.MODEL_BLUE,
+                MagnetChickenRendererSupport.TEXTURE_BLUE,
+                magnetHeadModel.getModelResource(magnetHeadAnim),
+                MagnetChickenRendererSupport.MODEL_HEAD_BLUE,
+                MagnetChickenRendererSupport.GOLDEN_GLINT_TEXTURE,
+                MagnetChickenRendererSupport.WORLDS_TEXTURE,
                 PufikSaddleLayer.SADDLE_TEXTURE,
                 PufikCargoChestLayer.CHEST_TEXTURE
         ));

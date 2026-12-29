@@ -38,6 +38,9 @@ final class PufikRuntimeState {
     PufikCargoHelper.PufikCargoContainer rightCargoContainer;
     final Set<UUID> leftOpenViewerIds = new HashSet<>(2);
     final Set<UUID> rightOpenViewerIds = new HashSet<>(2);
+    boolean hasRecallChunk;
+    long lastRecallChunkLong;
+    boolean transferringDimension;
 
     PufikRuntimeState() {
     }

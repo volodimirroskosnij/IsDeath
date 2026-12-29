@@ -64,7 +64,7 @@ public final class MoleRendererSupport {
                 && zombie.getType() == EntityType.ZOMBIE
                 && !zombie.isBaby()
                 && zombie instanceof IsDeathMobData data
-                && MoleModule.ID.equals(data.isdeath$getModuleId());
+                && MoleModule.ID.equals(data.isdeath$getVisualModuleId());
     }
 
     public static boolean isMiningFlags(byte actionFlags) {

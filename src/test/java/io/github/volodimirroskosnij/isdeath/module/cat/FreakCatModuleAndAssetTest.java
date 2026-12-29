@@ -9,6 +9,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatCameraHelper;
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.cat.freak.FreakCatRendererSupport;
@@ -115,7 +116,8 @@ class FreakCatModuleAndAssetTest {
 
     @Test
     void mathConstantsHitboxScalesAndModuleStaticDefaultsAreConsistent() {
-        assertEquals(2.8, FreakCatMath.TRIGGER_RANGE, 1e-6);
+        assertEquals(3.5, FreakCatMath.TRIGGER_RANGE, 1e-6);
+        assertEquals(4.2, FreakCatMath.FLEE_STOP_RANGE, 1e-6);
         assertEquals(10.0, FreakCatMath.FLEE_MAX_RANGE, 1e-6);
         assertEquals(60, FreakCatMath.POST_SCENE_COOLDOWN_TICKS);
         assertEquals(10.0, FreakCatMath.VANILLA_CAT_MAX_HEALTH, 1e-6);
@@ -232,6 +234,22 @@ class FreakCatModuleAndAssetTest {
                 FreakCatMath.computeSplitHalfOffsetBlocks(1.0f), 1e-5);
         assertTrue(FreakCatMath.computeSplitHalfOffsetBlocks(0.9f)
                 > FreakCatMath.computeSplitHalfOffsetBlocks(0.75f));
+
+        // Player camera roll tracks 0 deg upright -> smooth 0..90 deg flip -> ~90 deg ripping -> 0 deg off
+        assertEquals(0.0f, FreakCatCameraHelper.resolveCameraRollDeg(null, 0.5f), 1e-5f);
+        assertEquals(0.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.DISGUISED, 0.5f), 1e-5f);
+        assertEquals(0.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.RISING, 0.8f), 1e-5f);
+        assertEquals(0.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.APPROACHING, 0.9f), 1e-5f);
+        assertEquals(0.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.FLIPPING, 0.0f), 1e-5f);
+        assertEquals(45.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.FLIPPING, 0.5f), 1e-4f);
+        assertEquals(90.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.FLIPPING, 1.0f), 1e-5f);
+        float preSnapRoll = FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.RIPPING, 0.35f);
+        assertTrue(preSnapRoll >= 87.0f && preSnapRoll <= 93.0f,
+                "Pre-snap ripping camera roll should stay centered on 90 deg +/- shudder: " + preSnapRoll);
+        assertEquals(90.0f, FreakCatCameraHelper.computeCameraRollDeg(
+                FreakCatPhase.RIPPING, FreakCatMath.RIP_SNAP_PROGRESS), 1e-5f);
+        assertEquals(90.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.RIPPING, 1.0f), 1e-5f);
+        assertEquals(0.0f, FreakCatCameraHelper.computeCameraRollDeg(FreakCatPhase.RETURNING, 0.5f), 1e-5f);
     }
 
     @Test

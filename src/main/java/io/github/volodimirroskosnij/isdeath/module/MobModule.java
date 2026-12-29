@@ -1,11 +1,13 @@
 package io.github.volodimirroskosnij.isdeath.module;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -52,6 +54,13 @@ public interface MobModule {
     }
 
     default void onCleanup(Mob mob, CompoundTag state) {
+    }
+
+    /**
+     * Called once when this mob permanently dies ({@link LivingEntity#die}) or is permanently
+     * removed ({@link Entity.RemovalReason#shouldDestroy()}), and NOT on temporary chunk/player unloads.
+     */
+    default void onPermanentRemoval(Mob mob, CompoundTag state, @Nullable DamageSource deathSource) {
     }
 
     default boolean preventsSunBurn(Mob mob) {
@@ -150,6 +159,15 @@ public interface MobModule {
     @Nullable
     default Boolean interceptHurt(Mob mob, DamageSource source, float amount) {
         return null;
+    }
+
+    /**
+     * Called inside {@link LivingEntity#checkTotemDeathProtection(DamageSource)} right when incoming
+     * damage reduces this mob to {@code <= 0} HP (after armor, enchantments, and difficulty scaling).
+     * Return {@code true} to intercept death and execute custom final-act logic (e.g., Freak Cat revenge).
+     */
+    default boolean onInterceptLethalDamage(Mob mob, DamageSource source) {
+        return false;
     }
 
     /**
@@ -252,6 +270,13 @@ public interface MobModule {
     }
 
     default void onCustomDeathLoot(Mob mob, DamageSource source, int lootingLevel, boolean hitByPlayer) {
+    }
+
+    /**
+     * Called from {@link net.minecraft.world.entity.LivingEntity#dropEquipment()} on death, even when
+     * {@code gamerule doMobLoot} is {@code false} (matching vanilla donkeys/llamas dropping player gear &amp; cargo).
+     */
+    default void onDropEquipment(Mob mob) {
     }
 
     /**
@@ -438,5 +463,47 @@ public interface MobModule {
      */
     default boolean isInvulnerableToDamageSource(Mob mob, DamageSource source) {
         return false;
+    }
+
+    /**
+     * Called from {@link Entity#thunderHit(ServerLevel, LightningBolt)}; return {@code true} to
+     * consume the lightning strike and suppress vanilla fire/damage.
+     */
+    default boolean onStruckByLightning(Mob mob, ServerLevel level, LightningBolt lightning) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} when this mob must be protected from {@code phantom} Chicken
+     * phantomization (for example, a custom-tamed modular pet/mount or the Phantom Chicken herself).
+     */
+    default boolean isProtectedFromPhantomization(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Initializes synced visual fields ({@code moduleInt} / {@code actionFlags}) when a newly
+     * spawned phantom takes this module's 3D model, variant, scale, and hitbox as a pure visual
+     * disguise without running {@link #onAttach} or any server-side gameplay logic.
+     */
+    default void initPhantomVisualState(Mob mob) {
+    }
+
+    /**
+     * Sanitizes {@code actionFlags} when converting an already-existing modular mob into a phantom,
+     * clearing transient combat/eating/cutscene animation flags while preserving static visual bits
+     * (such as remaining flasks, saddle, or immobile fat posture).
+     */
+    default byte sanitizePhantomVisualActionFlags(Mob mob, byte currentFlags) {
+        return 0;
+    }
+
+    /**
+     * Sanitizes {@code moduleInt} when converting an already-existing modular mob into a phantom,
+     * preserving visual payload (growth eat count, cow role/variant, chest counts) while allowing
+     * modules with transient entity-ID payloads (e.g. active cutscene victim ID) to clear them.
+     */
+    default int sanitizePhantomVisualModuleInt(Mob mob, int currentModuleInt) {
+        return currentModuleInt;
     }
 }

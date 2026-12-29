@@ -28,7 +28,7 @@ public final class KamikazeRendererSupport {
         if (camel == null || camel.isBaby()) {
             return false;
         }
-        return camel instanceof IsDeathMobData data && KamikazeModule.ID.equals(data.isdeath$getModuleId());
+        return camel instanceof IsDeathMobData data && KamikazeModule.ID.equals(data.isdeath$getVisualModuleId());
     }
 
     public static VisualState resolveVisualState(boolean sitting, boolean dashing, boolean onGround) {

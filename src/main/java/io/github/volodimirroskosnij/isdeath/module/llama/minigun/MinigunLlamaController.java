@@ -333,11 +333,11 @@ public final class MinigunLlamaController {
                     && living.invulnerableTime > POST_HIT_IFRAME_TICKS) {
                 living.invulnerableTime = 0;
             }
-            target.hurt(source, SPIT_DAMAGE);
+            boolean hit = target.hurt(source, SPIT_DAMAGE);
             if (target instanceof LivingEntity living) {
-                if (blockedByShield) {
+                if (blockedByShield && !living.isInvulnerableTo(source)) {
                     shredRaisedShield(living);
-                } else {
+                } else if (hit && living.isAlive()) {
                     living.invulnerableTime = POST_HIT_IFRAME_TICKS;
                     shredWornArmor(living);
                 }

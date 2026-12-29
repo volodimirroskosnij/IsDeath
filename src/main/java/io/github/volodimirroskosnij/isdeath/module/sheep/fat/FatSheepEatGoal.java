@@ -12,6 +12,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -75,9 +76,11 @@ public final class FatSheepEatGoal extends Goal {
         if (this.soughtItem != null) {
             return true;
         }
-        this.soughtBlockPos = findBestEdibleBlock(level, scanRadius, immobile);
-        if (this.soughtBlockPos != null) {
-            return true;
+        if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            this.soughtBlockPos = findBestEdibleBlock(level, scanRadius, immobile);
+            if (this.soughtBlockPos != null) {
+                return true;
+            }
         }
 
         // No food in radius -> release MOVE/LOOK flags so RandomStrollGoal walks out of bald dirt!
@@ -108,6 +111,7 @@ public final class FatSheepEatGoal extends Goal {
         this.soughtItem = null;
 
         if (this.soughtBlockPos != null
+                && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                 && level.isLoaded(this.soughtBlockPos)
                 && FatSheepFoodHelper.classifyBlock(level.getBlockState(this.soughtBlockPos))
                 != FatSheepFoodHelper.BlockFoodKind.NONE
@@ -234,8 +238,13 @@ public final class FatSheepEatGoal extends Goal {
     }
 
     private boolean tryEatNearbyBlock(ServerLevel level, CompoundTag state, double reach) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            this.soughtBlockPos = null;
+            return false;
+        }
         BlockPos best = null;
         if (this.soughtBlockPos != null
+                && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                 && level.isLoaded(this.soughtBlockPos)
                 && horizontalDistSq(this.soughtBlockPos.getX() + 0.5, this.soughtBlockPos.getZ() + 0.5)
                 <= reach * reach
@@ -318,8 +327,14 @@ public final class FatSheepEatGoal extends Goal {
             return;
         }
 
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            this.soughtBlockPos = null;
+            return;
+        }
+
         // Keep an already-chosen target if it survived the bite and remains within range
         if (this.soughtBlockPos != null
+                && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                 && level.isLoaded(this.soughtBlockPos)
                 && FatSheepFoodHelper.isEdibleBlock(level.getBlockState(this.soughtBlockPos))
                 && horizontalDistSq(this.soughtBlockPos.getX() + 0.5, this.soughtBlockPos.getZ() + 0.5)

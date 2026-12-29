@@ -1,6 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.client.render.llama.surprise;
 
 import io.github.volodimirroskosnij.isdeath.IsDeath;
+import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
 import java.util.Map;
 import java.util.UUID;
@@ -93,7 +94,8 @@ public final class SurpriseLlamaRendererSupport {
     }
 
     public static boolean isSurpriseLlama(@Nullable Llama llama) {
-        return llama != null && SurpriseLlamaModule.isSurpriseLlama(llama);
+        return llama instanceof IsDeathMobData data
+                && SurpriseLlamaModule.ID.equals(data.isdeath$getVisualModuleId());
     }
 
     public static boolean isEffectivelyMoving(boolean movingFlag, float limbSwingAmount) {

@@ -52,11 +52,11 @@ public abstract class CowRendererMixin implements CustomMobRendererHook {
         if (!(entity instanceof Cow cow)) {
             return false;
         }
-        MobModule active = ModuleRegistry.getActiveModule(cow);
-        if (!(active instanceof SektantCowModule)) {
+        MobModule visual = ModuleRegistry.getVisualModule(cow);
+        if (!(visual instanceof SektantCowModule)) {
             return false;
         }
-        if (SektantCowModule.isSacredCow(cow)) {
+        if (SektantCowModule.isVisualSacredCow(cow)) {
             if (this.isdeath$sacredCowRenderer == null) {
                 return false;
             }

@@ -46,8 +46,8 @@ public abstract class CatRendererMixin implements CustomMobRendererHook {
         if (!(entity instanceof Cat cat)) {
             return false;
         }
-        MobModule active = ModuleRegistry.getActiveModule(cat);
-        if (!(active instanceof FreakCatModule) || !FreakCatModule.isInCutscene(cat)) {
+        MobModule visual = ModuleRegistry.getVisualModule(cat);
+        if (!(visual instanceof FreakCatModule) || !FreakCatModule.isInCutscene(cat)) {
             return false;
         }
         if (this.isdeath$freakCatRenderer == null) {

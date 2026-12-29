@@ -12,6 +12,9 @@ import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.ChickenStubModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.magnet.MagnetChickenModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
 import io.github.volodimirroskosnij.isdeath.module.creeper.CreeperStubModule;
@@ -73,7 +76,10 @@ class ModuleRegistryTest {
                         CaveSpiderStubModule.STUB_2_ID,
                         SilenceCreeperModule.ID,
                         CreeperStubModule.STUB_1_ID,
-                        CreeperStubModule.STUB_2_ID
+                        CreeperStubModule.STUB_2_ID,
+                        PhantomChickenModule.ID,
+                        MagnetChickenModule.ID,
+                        ChickenStubModule.STUB_1_ID
                 ),
                 List.copyOf(ModuleRegistry.getAllIds())
         );
@@ -104,6 +110,9 @@ class ModuleRegistryTest {
         MobModule silenceCreeper = ModuleRegistry.get(SilenceCreeperModule.ID);
         MobModule creeperStub1 = ModuleRegistry.get(CreeperStubModule.STUB_1_ID);
         MobModule creeperStub2 = ModuleRegistry.get(CreeperStubModule.STUB_2_ID);
+        MobModule phantomChicken = ModuleRegistry.get(PhantomChickenModule.ID);
+        MobModule magnetChicken = ModuleRegistry.get(MagnetChickenModule.ID);
+        MobModule chickenStub1 = ModuleRegistry.get(ChickenStubModule.STUB_1_ID);
 
         assertNotNull(mole);
         assertNotNull(zombieStub1);
@@ -131,6 +140,9 @@ class ModuleRegistryTest {
         assertNotNull(silenceCreeper);
         assertNotNull(creeperStub1);
         assertNotNull(creeperStub2);
+        assertNotNull(phantomChicken);
+        assertNotNull(magnetChicken);
+        assertNotNull(chickenStub1);
 
         assertEquals("module.isdeath.mole", mole.getTranslationKey());
         assertEquals("module.isdeath.zombie.stub.1", zombieStub1.getTranslationKey());
@@ -158,6 +170,9 @@ class ModuleRegistryTest {
         assertEquals("module.isdeath.silence", silenceCreeper.getTranslationKey());
         assertEquals("module.isdeath.creeper.stub.1", creeperStub1.getTranslationKey());
         assertEquals("module.isdeath.creeper.stub.2", creeperStub2.getTranslationKey());
+        assertEquals("module.isdeath.phantom", phantomChicken.getTranslationKey());
+        assertEquals("module.isdeath.magnet", magnetChicken.getTranslationKey());
+        assertEquals("module.isdeath.chicken.stub.1", chickenStub1.getTranslationKey());
 
         assertFalse(mole.shouldResetVanillaAi());
         assertFalse(zombieStub1.shouldResetVanillaAi());
@@ -185,6 +200,9 @@ class ModuleRegistryTest {
         assertTrue(silenceCreeper.shouldResetVanillaAi());
         assertFalse(creeperStub1.shouldResetVanillaAi());
         assertFalse(creeperStub2.shouldResetVanillaAi());
+        assertFalse(phantomChicken.shouldResetVanillaAi());
+        assertTrue(magnetChicken.shouldResetVanillaAi());
+        assertFalse(chickenStub1.shouldResetVanillaAi());
     }
 
     @Test

@@ -6,6 +6,9 @@ import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.camel.kamikaze.KamikazeModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.ChickenStubModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.magnet.MagnetChickenModule;
+import io.github.volodimirroskosnij.isdeath.module.chicken.phantom.PhantomChickenModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
 import io.github.volodimirroskosnij.isdeath.module.creeper.CreeperStubModule;
@@ -74,6 +77,9 @@ public final class ModuleRegistry {
         registerIfAbsent(new SilenceCreeperModule());
         registerIfAbsent(new CreeperStubModule(CreeperStubModule.STUB_1_ID));
         registerIfAbsent(new CreeperStubModule(CreeperStubModule.STUB_2_ID));
+        registerIfAbsent(new PhantomChickenModule());
+        registerIfAbsent(new MagnetChickenModule());
+        registerIfAbsent(new ChickenStubModule(ChickenStubModule.STUB_1_ID));
     }
 
     public static void register(MobModule module) {
@@ -104,6 +110,20 @@ public final class ModuleRegistry {
             return null;
         }
         return data.isdeath$resolveActiveModule(mob);
+    }
+
+    /**
+     * Resolves the module governing {@code mob}'s visual model, scale, shadow, render distance,
+     * and hitbox dimensions. For regular mobs this matches {@link #getActiveModule(Mob)}; for
+     * phantom illusions of modular mobs this returns their preserved visual module while
+     * {@link #getActiveModule(Mob)} remains {@code null}.
+     */
+    @Nullable
+    public static MobModule getVisualModule(@Nullable Mob mob) {
+        if (!(mob instanceof IsDeathMobData data)) {
+            return null;
+        }
+        return data.isdeath$resolveVisualModule(mob);
     }
 
     public static Collection<String> getAllIds() {

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.animal.Cow;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +19,19 @@ public final class SacredCowTracker {
     private static volatile int totalTrackedSacredCows;
 
     private SacredCowTracker() {
+    }
+
+    public static synchronized void onServerStopping(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            ArrayList<Cow> removed = BY_LEVEL.remove(level);
+            if (removed != null) {
+                totalTrackedSacredCows = Math.max(0, totalTrackedSacredCows - removed.size());
+                removed.clear();
+            }
+        }
+        if (BY_LEVEL.isEmpty()) {
+            totalTrackedSacredCows = 0;
+        }
     }
 
     public static synchronized void register(ServerLevel level, Cow sacredCow) {

@@ -9,6 +9,7 @@
     "BeeMixin",
     "CamelMixin",
     "CaveSpiderMixin",
+    "ChickenMixin",
     "CreeperMixin",
     "EntityMixin",
     "LiquidBlockMixin",

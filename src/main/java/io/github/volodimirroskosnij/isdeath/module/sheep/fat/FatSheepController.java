@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShearsItem;
@@ -301,9 +302,10 @@ public final class FatSheepController {
             syncActionFlags(sheep, state);
         }
 
-        // Drop 1-2 dyed wool blocks
+        // Drop 1-2 wool blocks matching live jeb_ rainbow color when named "jeb_", else dyed sheep color
         int woolDrops = 1 + sheep.getRandom().nextInt(2);
-        ItemStack woolStack = new ItemStack(FatSheepFoodHelper.getWoolItem(sheep.getColor()), woolDrops);
+        DyeColor dropColor = resolveShearWoolColor(sheep);
+        ItemStack woolStack = new ItemStack(FatSheepFoodHelper.getWoolItem(dropColor), woolDrops);
         ItemEntity drop = sheep.spawnAtLocation(woolStack, 0.8f);
         if (drop != null) {
             drop.setDeltaMovement(drop.getDeltaMovement().add(
@@ -405,6 +407,24 @@ public final class FatSheepController {
             }
         }
         data.isdeath$setActionFlags((byte) Mth.clamp(flags, 0, 127));
+    }
+
+    /**
+     * Resolves the wool {@link DyeColor} dropped when shearing a Fat Sheep:
+     * when named {@code jeb_}, matches the live rainbow cycle across all 16 dye colors
+     * (synchronized with {@code FatSheepRendererSupport.fillWoolRgb}); otherwise uses {@link Sheep#getColor()}.
+     */
+    public static DyeColor resolveShearWoolColor(Sheep sheep) {
+        if (sheep.hasCustomName() && "jeb_".equals(sheep.getName().getString())) {
+            return resolveJebRainbowColor(sheep.getId(), sheep.tickCount);
+        }
+        return sheep.getColor();
+    }
+
+    public static DyeColor resolveJebRainbowColor(int entityId, int tickCount) {
+        DyeColor[] colors = DyeColor.values();
+        int idx = Math.floorMod(Math.floorDiv(tickCount, 25) + entityId, colors.length);
+        return colors[idx];
     }
 
     private static void playStageTransitionFx(Sheep sheep) {

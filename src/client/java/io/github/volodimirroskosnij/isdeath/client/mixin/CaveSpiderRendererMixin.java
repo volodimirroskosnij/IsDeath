@@ -3,6 +3,7 @@ package io.github.volodimirroskosnij.isdeath.client.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.volodimirroskosnij.isdeath.client.render.CustomMobRendererHook;
 import io.github.volodimirroskosnij.isdeath.client.render.spider.minmin.MinminSpiderGeoRenderer;
+import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderModule;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.CaveSpiderRenderer;
@@ -39,7 +40,7 @@ public abstract class CaveSpiderRendererMixin implements CustomMobRendererHook {
     ) {
         if (this.isdeath$minminRenderer != null
                 && entity instanceof CaveSpider spider
-                && MinminSpiderModule.isMinminSpider(spider)) {
+                && ModuleRegistry.getVisualModule(spider) instanceof MinminSpiderModule) {
             this.isdeath$minminRenderer.render(spider, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             return true;
         }

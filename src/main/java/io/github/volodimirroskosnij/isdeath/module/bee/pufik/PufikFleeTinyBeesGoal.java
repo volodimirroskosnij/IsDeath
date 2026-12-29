@@ -1,11 +1,13 @@
 package io.github.volodimirroskosnij.isdeath.module.bee.pufik;
 
+import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.bee.BeeModule;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinySwarmHiveManager;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -136,6 +138,36 @@ public final class PufikFleeTinyBeesGoal extends Goal {
     public void start() {
         this.effectCooldown = 0;
         this.bee.getNavigation().stop();
+        abandonUnsafeMeadowAndSteerAway();
+    }
+
+    private void abandonUnsafeMeadowAndSteerAway() {
+        if (PufikBeeModule.isTamed(this.bee) || !(this.bee instanceof IsDeathMobData data)) {
+            return;
+        }
+        CompoundTag state = data.isdeath$getModuleState();
+        PufikRuntimeState rt = PufikBeeController.ensureFlockStateLoaded(this.bee, state);
+        boolean changed = false;
+        if (rt.meadowRest || rt.meadowPos != null) {
+            rt.meadowRest = false;
+            rt.meadowPos = null;
+            rt.meadowRestTicks = 0;
+            changed = true;
+        }
+        if (rt.meadowCooldownTicks < 600) {
+            rt.meadowCooldownTicks = 600;
+            changed = true;
+        }
+        Vec3 fleeDir = rt.cachedFleeDirection;
+        double hLen = Math.hypot(fleeDir.x, fleeDir.z);
+        if (hLen > 1.0e-4) {
+            rt.migrationDirX = fleeDir.x / hLen;
+            rt.migrationDirZ = fleeDir.z / hLen;
+            changed = true;
+        }
+        if (changed) {
+            PufikBeeController.flushFlockStateToNbt(this.bee, state);
+        }
     }
 
     @Override

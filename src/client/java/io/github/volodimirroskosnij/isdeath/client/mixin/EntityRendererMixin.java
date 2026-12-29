@@ -31,7 +31,7 @@ public abstract class EntityRendererMixin {
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (entity instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null && module.hidesVisualPresence(mob)
                     && !this.entityRenderDispatcher.shouldRenderHitBoxes()) {
                 cir.setReturnValue(false);

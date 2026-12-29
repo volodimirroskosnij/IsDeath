@@ -3,13 +3,17 @@ package io.github.volodimirroskosnij.isdeath.mixin;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.chicken.magnet.MagnetHeadManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -116,10 +120,30 @@ public abstract class EntityMixin {
         }
     }
 
+    @Inject(method = "isInvisible", at = @At("HEAD"), cancellable = true)
+    private void isdeath$enforceHiddenInvisibility(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getVisualModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                cir.setReturnValue(true);
+            }
+        }
+    }
+
+    @Inject(method = "isInvisibleTo", at = @At("HEAD"), cancellable = true)
+    private void isdeath$enforceHiddenInvisibilityToPlayer(Player player, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getVisualModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                cir.setReturnValue(true);
+            }
+        }
+    }
+
     @Inject(method = "displayFireAnimation", at = @At("HEAD"), cancellable = true)
     private void isdeath$hideFireAnimation(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null && module.hidesVisualPresence(mob)) {
                 cir.setReturnValue(false);
             }
@@ -129,7 +153,7 @@ public abstract class EntityMixin {
     @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true)
     private void isdeath$hideGlowingOutline(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null && module.hidesVisualPresence(mob)) {
                 cir.setReturnValue(false);
             }
@@ -139,7 +163,7 @@ public abstract class EntityMixin {
     @Inject(method = "canSpawnSprintParticle", at = @At("HEAD"), cancellable = true)
     private void isdeath$hideSprintParticles(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null && module.hidesVisualPresence(mob)) {
                 cir.setReturnValue(false);
             }
@@ -172,7 +196,7 @@ public abstract class EntityMixin {
     @Inject(method = "shouldRenderAtSqrDistance", at = @At("HEAD"), cancellable = true)
     private void isdeath$enforceMinRenderDistance(double distSqr, CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null) {
                 double minDist = module.getMinRenderDistance(mob);
                 if (minDist > 0.0) {
@@ -188,7 +212,7 @@ public abstract class EntityMixin {
     @Inject(method = "getDimensions", at = @At("RETURN"), cancellable = true)
     private void isdeath$scaleDimensions(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
+            MobModule module = ModuleRegistry.getVisualModule(mob);
             if (module != null) {
                 float w = module.getWidthScale(mob);
                 float h = module.getHeightScale(mob);
@@ -241,6 +265,18 @@ public abstract class EntityMixin {
                     cir.setReturnValue(result);
                 }
             }
+        }
+    }
+
+    @Inject(method = "thunderHit", at = @At("HEAD"), cancellable = true)
+    private void isdeath$handleLightningStrike(ServerLevel level, LightningBolt lightning, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.onStruckByLightning(mob, level, lightning)) {
+                ci.cancel();
+            }
+        } else if ((Object) this instanceof ServerPlayer player) {
+            MagnetHeadManager.onPlayerStruckByLightning(player);
         }
     }
 

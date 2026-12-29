@@ -78,6 +78,7 @@ public final class SilenceCreeperController {
 
     public static void onAttach(Creeper creeper, CompoundTag state, boolean initialSpawn) {
         creeper.setSilent(true);
+        creeper.setInvisible(true);
         creeper.clearFire();
         creeper.removeAllEffects();
         if (creeper.getNavigation() instanceof GroundPathNavigation groundNav) {
@@ -96,6 +97,9 @@ public final class SilenceCreeperController {
     public static void tick(Creeper creeper, CompoundTag state) {
         if (!(creeper.level() instanceof ServerLevel level) || !creeper.isAlive() || creeper.isRemoved()) {
             return;
+        }
+        if (!creeper.isInvisible()) {
+            creeper.setInvisible(true);
         }
         if (creeper.isOnFire()) {
             creeper.clearFire();
