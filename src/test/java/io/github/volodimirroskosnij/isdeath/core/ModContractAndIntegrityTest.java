@@ -17,6 +17,7 @@ import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.camel.CamelStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
+import io.github.volodimirroskosnij.isdeath.module.creeper.CreeperStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
 import io.github.volodimirroskosnij.isdeath.module.spider.CaveSpiderStubModule;
@@ -203,6 +204,11 @@ class ModContractAndIntegrityTest {
         assertFalse(bare.onLlamaSpitHitEntity(null, null, null));
         assertFalse(bare.preventsAllDrops(null));
         assertFalse(bare.preventsBreeding(null));
+        assertFalse(bare.isCompletelySilent(null));
+        assertFalse(bare.hidesVisualPresence(null));
+        assertFalse(bare.passesThroughProjectiles(null));
+        assertFalse(bare.isImmuneToAllEffects(null));
+        assertFalse(bare.isInvulnerableToDamageSource(null, null));
     }
 
     @Test
@@ -220,7 +226,9 @@ class ModContractAndIntegrityTest {
                 new CatStubModule(CatStubModule.STUB_1_ID),
                 new CatStubModule(CatStubModule.STUB_2_ID),
                 new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID),
-                new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID)
+                new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID),
+                new CreeperStubModule(CreeperStubModule.STUB_1_ID),
+                new CreeperStubModule(CreeperStubModule.STUB_2_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -248,6 +256,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new CatStubModule(CatStubModule.STUB_1_ID).supportsEntityType(EntityType.OCELOT));
         assertTrue(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID).supportsEntityType(EntityType.CAVE_SPIDER));
         assertFalse(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID).supportsEntityType(EntityType.SPIDER));
+        assertTrue(new CreeperStubModule(CreeperStubModule.STUB_1_ID).supportsEntityType(EntityType.CREEPER));
+        assertFalse(new CreeperStubModule(CreeperStubModule.STUB_1_ID).supportsEntityType(EntityType.ZOMBIE));
     }
 
     @Test

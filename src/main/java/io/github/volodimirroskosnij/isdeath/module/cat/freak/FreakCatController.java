@@ -1,6 +1,7 @@
 package io.github.volodimirroskosnij.isdeath.module.cat.freak;
 
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -69,6 +70,9 @@ public final class FreakCatController {
             return false;
         }
         if (candidate instanceof Cat otherCat && FreakCatModule.isInCutscene(otherCat)) {
+            return false;
+        }
+        if (SilenceCreeperModule.isSilenceCreeper(candidate)) {
             return false;
         }
         return true;

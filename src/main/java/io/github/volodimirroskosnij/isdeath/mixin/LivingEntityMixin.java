@@ -100,6 +100,13 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
             MobEffectInstance effectInstance,
             CallbackInfoReturnable<Boolean> cir
     ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToAllEffects(mob)) {
+                cir.setReturnValue(false);
+                return;
+            }
+        }
         if (this.isdeath$totemBanned && TotemBlessingService.isTotemBlessingEffect(effectInstance)) {
             cir.setReturnValue(false);
             return;
@@ -109,6 +116,68 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
                 && (TinyBeeController.isBypassingUndeadPoisonImmunity()
                 || MinminSpiderController.isBypassingPoisonImmunity())) {
             cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "isAffectedByPotions", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlPotionImmunity(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToAllEffects(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(
+            method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void isdeath$blockDirectEffectApplication(
+            MobEffectInstance effectInstance,
+            Entity source,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToAllEffects(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "forceAddEffect", at = @At("HEAD"), cancellable = true)
+    private void isdeath$blockForcedEffectApplication(
+            MobEffectInstance effectInstance,
+            Entity source,
+            CallbackInfo ci
+    ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isImmuneToAllEffects(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "setArrowCount", at = @At("HEAD"), cancellable = true)
+    private void isdeath$blockStuckArrows(int count, CallbackInfo ci) {
+        if (count > 0 && (Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "setStingerCount", at = @At("HEAD"), cancellable = true)
+    private void isdeath$blockStuckStingers(int count, CallbackInfo ci) {
+        if (count > 0 && (Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                ci.cancel();
+            }
         }
     }
 

@@ -13,7 +13,7 @@ flowchart TD
     Service --> Data["IsDeathMobData (NBT + SynchedEntityData)"]
 
     Data --> ServerMixins["Серверні Mixins (Mob, LivingEntity, Entity, Bee, Camel, LlamaSpit, ...)"]
-    ServerMixins --> ActiveModule["Активний MobModule (Mole / Kamikaze / Tiny / Pufik / Minigun / Surprise / FatSheep / Sektant / FreakCat / Minmin / Stubs)"]
+    ServerMixins --> ActiveModule["Активний MobModule (Mole / Kamikaze / Tiny / Pufik / Minigun / Surprise / FatSheep / Sektant / FreakCat / Minmin / Silence / Stubs)"]
     ActiveModule --> Controllers["Контролери поведінки та RuntimeState"]
 
     Data -->|SynchedEntityData| ClientHooks["LivingEntityRendererMixin -> CustomMobRendererHook + scale"]
@@ -24,6 +24,7 @@ flowchart TD
     ClientHooks --> CowRender["CowRendererMixin -> SacredCow / CowGuardian GeoRenderers (GeckoLib 4)"]
     ClientHooks --> CatRender["CatRendererMixin -> FreakCatGeoRenderer + VictimRenderHelper (GeckoLib 4)"]
     ClientHooks --> SpiderRender["CaveSpiderRendererMixin -> MinminSpiderGeoRenderer (GeckoLib 4)"]
+    ClientHooks --> CreeperRender["CreeperRendererMixin + EntityRendererMixin -> 0-cost hidden Silence"]
     ClientHooks --> BeeRender["BeeRendererMixin -> PufikSaddleLayer + PufikCargoChestLayer"]
 ```
 
@@ -54,6 +55,7 @@ flowchart TD
 - **Корова — Сектант (`module/cow/sektant/`):** 1% Свята корова (вічний ефект «Тотем» `TotemBlessingEffect`, ходить по рідинах, тікає від гравців, роздає благословення в радіусі 10 блоків) + 99% Покровителі (10 сільських скінів, шукають Святу, оточують і захищають її, без дропу та розмноження).
 - **Кіт — Фріки (`module/cat/freak/`):** зовні звичайний мирний кіт, що тікає від мобів; при наближенні впритул запускає 5-фазну невразливу катсцену (`rise → approach → flip → rip → return_normal`), розриває жертву навпіл і повертається в звичайного кота.
 - **Печерний павук — Minmin (`module/spider/minmin/`):** масштаб `0.10×` (хітбокс `0.07×0.05`, дальність рендеру 48 блоків), `0.5 HP`, швидкість `0.34`, без звуку кроків, імунітет до падіння та тисняви (`maxEntityCramming`), уникнення води/лави, нульовий дроп, укуси суворо впритул (`0.1` урону без вібрації/відкидання/i-frames + 4 с летальної отрути, що пробиває імунітет павуків та нежиті), 24/7 агресія в радіусі 10 блоків із розподілом у разнобій, вільне 3D-повзання всередині павутини, орди по `5..30` особин із ексклюзивною прив'язкою (1 орда на 1 павутину-гніздо, автоспавн із гнізда раз на 4 с до ліміту, повідок ≤10 блоків, заповзання в гніздо без ворогів).
+- **Кріпер — Тиша (`module/creeper/silence/`):** повна невидимість (ранній вихід у `EntityRendererMixin.shouldRender` з 0% GPU/VRAM, без тіні, вогню, підсвітки, частинок і стріл), повна беззвучність, хітбокс `0.6×2.0` (проходить у двері), проліт усіх снарядів наскрізь (`ProjectileMixin`), повний імунітет до зілль і відкидання, абсолютна невразливість (вбивають лише власний вибух, пустота або `/kill`), об’єднаний zero-alloc `O(P)` LOD-скан і миттєвий **німий вибух** сили `3.0` без попередження (навіть крізь стіни).
 
 ### 2.4. Клієнтський конвейєр рендерингу (`src/client/`)
 Клієнт ізольовано в окремому source set (`loom.splitEnvironmentSourceSets()`):

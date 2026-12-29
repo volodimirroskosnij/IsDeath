@@ -8,6 +8,8 @@ import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
+import io.github.volodimirroskosnij.isdeath.module.creeper.CreeperStubModule;
+import io.github.volodimirroskosnij.isdeath.module.creeper.silence.SilenceCreeperModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.minigun.MinigunLlamaModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
@@ -69,6 +71,9 @@ public final class ModuleRegistry {
         registerIfAbsent(new MinminSpiderModule());
         registerIfAbsent(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID));
         registerIfAbsent(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID));
+        registerIfAbsent(new SilenceCreeperModule());
+        registerIfAbsent(new CreeperStubModule(CreeperStubModule.STUB_1_ID));
+        registerIfAbsent(new CreeperStubModule(CreeperStubModule.STUB_2_ID));
     }
 
     public static void register(MobModule module) {

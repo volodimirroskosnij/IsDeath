@@ -21,6 +21,8 @@
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.cow.CowStressGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.creeper.SilenceCreeperGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.creeper.SilenceCreeperStressGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.llama.LlamaModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.llama.LlamaSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.llama.LlamaStressGameTest",

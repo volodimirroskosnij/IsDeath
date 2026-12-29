@@ -400,4 +400,43 @@ public interface MobModule {
      */
     default void onLlamaSpitTick(Mob owner, LlamaSpit spit) {
     }
+
+    /**
+     * Returns {@code true} when this mob is permanently silent across all entity sounds
+     * (footsteps, ambient, hurt, swim, splash, fall, death, and fuse sounds).
+     */
+    default boolean isCompletelySilent(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} when this mob must have zero visible presence on client and server
+     * (model, shadow, name tag, fire animation, glowing outline, sprint/splash particles, stuck arrows/stingers).
+     */
+    default boolean hidesVisualPresence(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} when all projectiles (arrows, spectral arrows, tridents, thrown potions,
+     * fireballs, snowballs, etc.) must pass straight through this mob without colliding.
+     */
+    default boolean passesThroughProjectiles(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} when this mob is completely unaffected by all status effects and potions
+     * (splash potions, lingering clouds, tipped arrows, and direct effect applications).
+     */
+    default boolean isImmuneToAllEffects(Mob mob) {
+        return false;
+    }
+
+    /**
+     * Pure side-effect-free invulnerability check for {@link Entity#isInvulnerableTo(DamageSource)}.
+     */
+    default boolean isInvulnerableToDamageSource(Mob mob, DamageSource source) {
+        return false;
+    }
 }

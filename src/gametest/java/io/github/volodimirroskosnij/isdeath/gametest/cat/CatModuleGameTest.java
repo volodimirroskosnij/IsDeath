@@ -236,7 +236,7 @@ public final class CatModuleGameTest {
             throw new IllegalStateException("Failed to create Creeper");
         }
         creeper.moveTo(base.getX() + 2.9, base.getY(), base.getZ() + 0.5, 0.0f, 0.0f);
-        level.addFreshEntity(creeper);
+        MobModuleSpawnService.spawnWithExplicitModule(creeper, level, null);
 
         List<Entity> tracked = new ArrayList<>(List.of(freak, creeper));
         Runnable doCleanup = () -> {

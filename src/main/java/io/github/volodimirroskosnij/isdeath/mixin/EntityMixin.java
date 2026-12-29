@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Mob;
@@ -101,6 +102,69 @@ public abstract class EntityMixin {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsStepSound(mob)) {
                 ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "isSilent", at = @At("HEAD"), cancellable = true)
+    private void isdeath$enforceCompleteSilence(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isCompletelySilent(mob)) {
+                cir.setReturnValue(true);
+            }
+        }
+    }
+
+    @Inject(method = "displayFireAnimation", at = @At("HEAD"), cancellable = true)
+    private void isdeath$hideFireAnimation(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true)
+    private void isdeath$hideGlowingOutline(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "canSpawnSprintParticle", at = @At("HEAD"), cancellable = true)
+    private void isdeath$hideSprintParticles(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.hidesVisualPresence(mob)) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "doWaterSplashEffect", at = @At("HEAD"), cancellable = true)
+    private void isdeath$suppressWaterSplashEffect(CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && (module.hidesVisualPresence(mob) || module.isCompletelySilent(mob))) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "isInvulnerableTo", at = @At("HEAD"), cancellable = true)
+    private void isdeath$controlDamageSourceInvulnerability(
+            DamageSource source,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.isInvulnerableToDamageSource(mob, source)) {
+                cir.setReturnValue(true);
             }
         }
     }
