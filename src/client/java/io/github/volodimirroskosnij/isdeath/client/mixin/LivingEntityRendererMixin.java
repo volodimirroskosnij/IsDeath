@@ -72,6 +72,18 @@ public abstract class LivingEntityRendererMixin {
             }
         }
 
+        if (entity instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                float shadowScale = module.getShadowScale(mob);
+                if (shadowScale != 1.0f) {
+                    EntityRendererAccessor accessor = (EntityRendererAccessor) this;
+                    this.isdeath$savedShadowRadius = accessor.isdeath$getShadowRadius();
+                    accessor.isdeath$setShadowRadius(this.isdeath$savedShadowRadius * shadowScale);
+                }
+            }
+        }
+
         if (this instanceof CustomMobRendererHook hook) {
             boolean customRendered;
             try {
@@ -85,18 +97,6 @@ public abstract class LivingEntityRendererMixin {
                 isdeath$popGrabPose(poseStack);
                 ci.cancel();
                 return;
-            }
-        }
-
-        if (entity instanceof Mob mob) {
-            MobModule module = ModuleRegistry.getActiveModule(mob);
-            if (module != null) {
-                float shadowScale = module.getShadowScale(mob);
-                if (shadowScale != 1.0f) {
-                    EntityRendererAccessor accessor = (EntityRendererAccessor) this;
-                    this.isdeath$savedShadowRadius = accessor.isdeath$getShadowRadius();
-                    accessor.isdeath$setShadowRadius(this.isdeath$savedShadowRadius * shadowScale);
-                }
             }
         }
     }
@@ -128,7 +128,7 @@ public abstract class LivingEntityRendererMixin {
                     + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At("RETURN")
     )
-    private void isdeath$restoreShadowOnRenderReturn(
+    private void isdeath$cleanupGrabPoseOnRenderReturn(
             LivingEntity entity,
             float entityYaw,
             float partialTick,
@@ -138,7 +138,6 @@ public abstract class LivingEntityRendererMixin {
             CallbackInfo ci
     ) {
         isdeath$popGrabPose(poseStack);
-        isdeath$restoreShadowRadius();
     }
 
     @Unique

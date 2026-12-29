@@ -8,6 +8,7 @@
     "BeeRendererMixin",
     "CamelRendererMixin",
     "CatRendererMixin",
+    "CaveSpiderRendererMixin",
     "CowRendererMixin",
     "EntityRendererAccessor",
     "LivingEntityRendererMixin",

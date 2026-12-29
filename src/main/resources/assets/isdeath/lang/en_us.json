@@ -19,6 +19,9 @@
   "module.isdeath.freak_cat": "Freak",
   "module.isdeath.cat.stub.1": "Stub 1",
   "module.isdeath.cat.stub.2": "Stub 2",
+  "module.isdeath.minmin": "Minmin",
+  "module.isdeath.cave_spider.stub.1": "Stub 1",
+  "module.isdeath.cave_spider.stub.2": "Stub 2",
   "effect.isdeath.totem_blessing": "Totem",
   "command.isdeath.spawn.error.invalid_selection": "Select a supported mob or module.",
   "command.isdeath.spawn.error.player_required": "This command must be executed by a player."

@@ -203,6 +203,13 @@ public interface MobModule {
     }
 
     /**
+     * Returns {@code true} to completely suppress footstep/movement sounds ({@code playStepSound}).
+     */
+    default boolean preventsStepSound(Mob mob) {
+        return false;
+    }
+
+    /**
      * Controls whether the mob can execute a regular ground jump.
      */
     default boolean canJumpFromGround(Mob mob) {
@@ -280,6 +287,15 @@ public interface MobModule {
      */
     default float getShadowScale(Mob mob) {
         return getWidthScale(mob);
+    }
+
+    /**
+     * Minimum client render distance (in blocks, before {@code Entity.getViewScale()}) so heavily
+     * downscaled mobs do not get culled after a few blocks by vanilla's bounding-box size heuristic.
+     * Return {@code 0.0} for vanilla behavior.
+     */
+    default double getMinRenderDistance(Mob mob) {
+        return 0.0;
     }
 
     /**
@@ -369,6 +385,14 @@ public interface MobModule {
      */
     default boolean onLlamaSpitHitEntity(Mob owner, LlamaSpit spit, Entity target) {
         return false;
+    }
+
+    /**
+     * Intercepts {@code CaveSpider.doHurtTarget}; return {@code null} for vanilla bite, or the attack result boolean.
+     */
+    @Nullable
+    default Boolean handleCustomCaveSpiderAttack(Mob mob, Entity target) {
+        return null;
     }
 
     /**

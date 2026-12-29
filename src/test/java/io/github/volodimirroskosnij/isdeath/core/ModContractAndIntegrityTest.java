@@ -19,6 +19,7 @@ import io.github.volodimirroskosnij.isdeath.module.cat.CatStubModule;
 import io.github.volodimirroskosnij.isdeath.module.cow.CowStubModule;
 import io.github.volodimirroskosnij.isdeath.module.llama.LlamaStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
+import io.github.volodimirroskosnij.isdeath.module.spider.CaveSpiderStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import java.awt.image.BufferedImage;
@@ -187,6 +188,8 @@ class ModContractAndIntegrityTest {
         assertEquals(1.0f, bare.getWidthScale(null), 1e-6f);
         assertEquals(1.0f, bare.getHeightScale(null), 1e-6f);
         assertEquals(1.0f, bare.getShadowScale(null), 1e-6f);
+        assertEquals(0.0, bare.getMinRenderDistance(null), 1e-6);
+        assertFalse(bare.preventsStepSound(null));
         assertEquals(1.25, bare.adjustPassengersRidingOffset(null, 1.25), 1e-9);
         assertFalse(bare.blocksTargetAcquisition(null));
         assertNull(bare.onPlayerInteract(null, null, InteractionHand.MAIN_HAND));
@@ -195,6 +198,7 @@ class ModContractAndIntegrityTest {
         assertFalse(bare.preventsBeeStingLoss(null));
         assertFalse(bare.preventsBeeHiveEntry(null));
         assertNull(bare.handleCustomBeeAttack(null, null));
+        assertNull(bare.handleCustomCaveSpiderAttack(null, null));
         assertFalse(bare.isImmuneToTinyBeeConversion(null));
         assertFalse(bare.onLlamaSpitHitEntity(null, null, null));
         assertFalse(bare.preventsAllDrops(null));
@@ -214,7 +218,9 @@ class ModContractAndIntegrityTest {
                 new CowStubModule(CowStubModule.STUB_1_ID),
                 new CowStubModule(CowStubModule.STUB_2_ID),
                 new CatStubModule(CatStubModule.STUB_1_ID),
-                new CatStubModule(CatStubModule.STUB_2_ID)
+                new CatStubModule(CatStubModule.STUB_2_ID),
+                new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID),
+                new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID)
         );
         for (MobModule stub : stubs) {
             assertFalse(stub.shouldResetVanillaAi(), stub.getId() + " must not reset vanilla AI");
@@ -240,6 +246,8 @@ class ModContractAndIntegrityTest {
         assertFalse(new CowStubModule(CowStubModule.STUB_1_ID).supportsEntityType(EntityType.MOOSHROOM));
         assertTrue(new CatStubModule(CatStubModule.STUB_1_ID).supportsEntityType(EntityType.CAT));
         assertFalse(new CatStubModule(CatStubModule.STUB_1_ID).supportsEntityType(EntityType.OCELOT));
+        assertTrue(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID).supportsEntityType(EntityType.CAVE_SPIDER));
+        assertFalse(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID).supportsEntityType(EntityType.SPIDER));
     }
 
     @Test

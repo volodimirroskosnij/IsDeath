@@ -9,6 +9,9 @@ import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowController;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowMath;
 import io.github.volodimirroskosnij.isdeath.module.cow.sektant.SektantCowModule;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderController;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderMath;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderModule;
 import io.github.volodimirroskosnij.isdeath.random.GridPngExporter;
 import io.github.volodimirroskosnij.isdeath.spawn.MobModuleSpawnService;
 import java.nio.file.Path;
@@ -33,6 +36,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.monster.CaveSpider;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -91,6 +95,10 @@ public final class IsDeathCommand {
         if (maybeType.get() == EntityType.COW) {
             suggestions.add(SektantCowModule.ID + " sacred");
             suggestions.add(SektantCowModule.ID + " guardian");
+        } else if (maybeType.get() == EntityType.CAVE_SPIDER) {
+            suggestions.add(MinminSpiderModule.ID + " 5");
+            suggestions.add(MinminSpiderModule.ID + " 15");
+            suggestions.add(MinminSpiderModule.ID + " 30");
         }
         suggestions.add(MODULE_NONE);
         suggestions.add(MODULE_RANDOM);
@@ -139,9 +147,15 @@ public final class IsDeathCommand {
         boolean isNone = MODULE_NONE.equals(normalizedModule);
         boolean isRandom = MODULE_RANDOM.equals(normalizedModule);
         SektantSubSpec sektantSubSpec = parseSektantSubSpec(entityType, normalizedModule);
-        MobModule explicitModule = sektantSubSpec != null
-                ? ModuleRegistry.get(SektantCowModule.ID)
-                : ModuleRegistry.get(normalizedModule);
+        Integer minminExplicitHordeSize = parseMinminHordeSize(entityType, normalizedModule);
+        MobModule explicitModule;
+        if (sektantSubSpec != null) {
+            explicitModule = ModuleRegistry.get(SektantCowModule.ID);
+        } else if (minminExplicitHordeSize != null) {
+            explicitModule = ModuleRegistry.get(MinminSpiderModule.ID);
+        } else {
+            explicitModule = ModuleRegistry.get(normalizedModule);
+        }
 
         if (!isSecretFail && !isNone && !isRandom && explicitModule == null) {
             source.sendFailure(Component.translatable("command.isdeath.spawn.error.invalid_selection"));
@@ -202,6 +216,8 @@ public final class IsDeathCommand {
                         ? sektantSubSpec.variant()
                         : cow.getRandom().nextInt(SektantCowMath.GUARDIAN_VARIANT_COUNT);
                 SektantCowController.preConfigureExplicitRole(cow, sektantSubSpec.sacred(), variant);
+            } else if (minminExplicitHordeSize != null && mob instanceof CaveSpider spider) {
+                MinminSpiderController.preConfigureExplicitHordeSize(spider, minminExplicitHordeSize);
             }
             MobModuleSpawnService.spawnWithExplicitModule(mob, level, explicitModule);
             return 1;
@@ -256,6 +272,26 @@ public final class IsDeathCommand {
             } catch (NumberFormatException ignored) {
                 return null;
             }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Integer parseMinminHordeSize(EntityType<?> entityType, String normalizedModule) {
+        if (entityType != EntityType.CAVE_SPIDER || !normalizedModule.startsWith(MinminSpiderModule.ID + " ")) {
+            return null;
+        }
+        String[] parts = normalizedModule.split("\\s+");
+        if (parts.length != 2) {
+            return null;
+        }
+        try {
+            int parsed = Integer.parseInt(parts[1]);
+            if (parsed >= MinminSpiderMath.MIN_HORDE_SIZE && parsed <= MinminSpiderMath.MAX_HORDE_SIZE) {
+                return parsed;
+            }
+        } catch (NumberFormatException ignored) {
+            return null;
         }
         return null;
     }

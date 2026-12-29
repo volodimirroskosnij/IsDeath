@@ -3,6 +3,7 @@ package io.github.volodimirroskosnij.isdeath.mixin;
 import io.github.volodimirroskosnij.isdeath.module.IsDeathMobData;
 import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -90,6 +91,32 @@ public abstract class EntityMixin {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.isImmuneToPowderSnowFreezeAndSlow(mob)) {
                 ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "playStepSound", at = @At("HEAD"), cancellable = true)
+    private void isdeath$suppressStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsStepSound(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "shouldRenderAtSqrDistance", at = @At("HEAD"), cancellable = true)
+    private void isdeath$enforceMinRenderDistance(double distSqr, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null) {
+                double minDist = module.getMinRenderDistance(mob);
+                if (minDist > 0.0) {
+                    double scaled = minDist * Entity.getViewScale();
+                    if (distSqr < scaled * scaled) {
+                        cir.setReturnValue(true);
+                    }
+                }
             }
         }
     }

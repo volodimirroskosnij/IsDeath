@@ -19,6 +19,9 @@
   "module.isdeath.freak_cat": "Фріки",
   "module.isdeath.cat.stub.1": "Заглушка 1",
   "module.isdeath.cat.stub.2": "Заглушка 2",
+  "module.isdeath.minmin": "Мінмін",
+  "module.isdeath.cave_spider.stub.1": "Заглушка 1",
+  "module.isdeath.cave_spider.stub.2": "Заглушка 2",
   "effect.isdeath.totem_blessing": "Тотем",
   "command.isdeath.spawn.error.invalid_selection": "Виберіть підтримуваного моба або модуль.",
   "command.isdeath.spawn.error.player_required": "Цю команду має виконувати гравець."

@@ -13,6 +13,8 @@ import io.github.volodimirroskosnij.isdeath.module.llama.minigun.MinigunLlamaMod
 import io.github.volodimirroskosnij.isdeath.module.llama.surprise.SurpriseLlamaModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.SheepStubModule;
 import io.github.volodimirroskosnij.isdeath.module.sheep.fat.FatSheepModule;
+import io.github.volodimirroskosnij.isdeath.module.spider.CaveSpiderStubModule;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.ZombieStubModule;
 import io.github.volodimirroskosnij.isdeath.module.zombie.mole.MoleModule;
 import java.util.ArrayList;
@@ -64,6 +66,9 @@ public final class ModuleRegistry {
         registerIfAbsent(new FreakCatModule());
         registerIfAbsent(new CatStubModule(CatStubModule.STUB_1_ID));
         registerIfAbsent(new CatStubModule(CatStubModule.STUB_2_ID));
+        registerIfAbsent(new MinminSpiderModule());
+        registerIfAbsent(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_1_ID));
+        registerIfAbsent(new CaveSpiderStubModule(CaveSpiderStubModule.STUB_2_ID));
     }
 
     public static void register(MobModule module) {

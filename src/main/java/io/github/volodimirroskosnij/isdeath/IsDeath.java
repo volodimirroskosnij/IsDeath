@@ -3,9 +3,11 @@ package io.github.volodimirroskosnij.isdeath;
 import io.github.volodimirroskosnij.isdeath.command.IsDeathCommand;
 import io.github.volodimirroskosnij.isdeath.effect.IsDeathEffects;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminHordeManager;
 import io.github.volodimirroskosnij.isdeath.spawn.PlayerEventsHandler;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.bernie.geckolib.GeckoLib;
@@ -24,6 +26,7 @@ public final class IsDeath implements ModInitializer {
         IsDeathEffects.register();
         ModuleRegistry.registerDefaultModules();
         PlayerEventsHandler.register();
+        ServerLifecycleEvents.SERVER_STOPPING.register(MinminHordeManager::onServerStopping);
         CommandRegistrationCallback.EVENT.register(IsDeathCommand::register);
     }
 }

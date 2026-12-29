@@ -27,6 +27,8 @@
       "io.github.volodimirroskosnij.isdeath.gametest.sheep.SheepModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.sheep.SheepSimulationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.sheep.SheepStressGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.spider.MinminSpiderGameTest",
+      "io.github.volodimirroskosnij.isdeath.gametest.spider.MinminSpiderStressGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.zombie.ZombieModuleGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleAnimationGameTest",
       "io.github.volodimirroskosnij.isdeath.gametest.zombie.mole.MoleStep1GameTest",

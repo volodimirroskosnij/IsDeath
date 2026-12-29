@@ -1,15 +1,23 @@
 # Gradle & Loom
 .gradle/
 build/
+bin/
 out/
 !gradle/wrapper/gradle-wrapper.jar
 
 # Minecraft runtime & test directories
+minecraft/
+.fabric/
 run/
 logs/
 mods/
 crash-reports/
 random_png/
+
+# JVM crash dumps & heap profiles
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
 
 # IDEs & editors
 .idea/

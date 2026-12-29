@@ -27,6 +27,9 @@ import io.github.volodimirroskosnij.isdeath.client.render.llama.surprise.Surpris
 import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepGeoModel;
 import io.github.volodimirroskosnij.isdeath.client.render.sheep.fat.FatSheepRendererSupport;
+import io.github.volodimirroskosnij.isdeath.client.render.spider.minmin.MinminSpiderGeoAnimatable;
+import io.github.volodimirroskosnij.isdeath.client.render.spider.minmin.MinminSpiderGeoModel;
+import io.github.volodimirroskosnij.isdeath.client.render.spider.minmin.MinminSpiderRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleRendererSupport;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleZombieGeoAnimatable;
 import io.github.volodimirroskosnij.isdeath.client.render.zombie.mole.MoleZombieGeoModel;
@@ -95,6 +98,10 @@ class CrossMobClientRenderContractTest {
                         <= FreakCatRendererSupport.MAX_HEAD_YAW_DEG);
                 assertTrue(Math.abs(FreakCatRendererSupport.clampHeadPitch(angle))
                         <= FreakCatRendererSupport.MAX_HEAD_PITCH_DEG);
+                assertTrue(Math.abs(MinminSpiderRendererSupport.clampHeadYaw(angle))
+                        <= MinminSpiderRendererSupport.MAX_HEAD_YAW_DEG);
+                assertTrue(Math.abs(MinminSpiderRendererSupport.clampHeadPitch(angle))
+                        <= MinminSpiderRendererSupport.MAX_HEAD_PITCH_DEG);
             }));
         }
         return tests.stream();
@@ -110,6 +117,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(2.0f, FatSheepRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, SektantCowRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
         assertEquals(2.0f, FreakCatRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
+        assertEquals(2.0f, MinminSpiderRendererSupport.clampHeadYaw(-358.0f), 1e-4f);
 
         // +355 deg == -5 deg
         assertEquals(-5.0f, MoleRendererSupport.clampHeadYaw(355.0f), 1e-4f);
@@ -119,6 +127,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(-5.0f, FatSheepRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, SektantCowRendererSupport.clampHeadYaw(355.0f), 1e-4f);
         assertEquals(-5.0f, FreakCatRendererSupport.clampHeadYaw(355.0f), 1e-4f);
+        assertEquals(-5.0f, MinminSpiderRendererSupport.clampHeadYaw(355.0f), 1e-4f);
 
         // +/-360 deg == 0 deg
         assertEquals(0.0f, MoleRendererSupport.clampHeadYaw(360.0f), 1e-4f);
@@ -128,6 +137,7 @@ class CrossMobClientRenderContractTest {
         assertEquals(0.0f, FatSheepRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, SektantCowRendererSupport.clampHeadPitch(360.0f), 1e-4f);
         assertEquals(0.0f, FreakCatRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
+        assertEquals(0.0f, MinminSpiderRendererSupport.clampHeadPitch(-360.0f), 1e-4f);
     }
 
     @Test
@@ -150,6 +160,8 @@ class CrossMobClientRenderContractTest {
         CowGuardianGeoModel guardianCowModel = new CowGuardianGeoModel();
         FreakCatGeoAnimatable freakCatAnim = new FreakCatGeoAnimatable();
         FreakCatGeoModel freakCatModel = new FreakCatGeoModel();
+        MinminSpiderGeoAnimatable minminAnim = new MinminSpiderGeoAnimatable();
+        MinminSpiderGeoModel minminModel = new MinminSpiderGeoModel();
 
         List<ResourceLocation> expected = new java.util.ArrayList<>(List.of(
                 moleModel.getModelResource(moleAnim),
@@ -186,6 +198,10 @@ class CrossMobClientRenderContractTest {
                 new ResourceLocation("isdeath", "textures/mob_effect/totem_blessing.png"),
                 freakCatModel.getModelResource(freakCatAnim),
                 freakCatModel.getAnimationResource(freakCatAnim),
+                minminModel.getModelResource(minminAnim),
+                minminModel.getTextureResource(minminAnim),
+                minminModel.getAnimationResource(minminAnim),
+                MinminSpiderRendererSupport.GLOW_TEXTURE,
                 PufikSaddleLayer.SADDLE_TEXTURE,
                 PufikCargoChestLayer.CHEST_TEXTURE
         ));

@@ -7,6 +7,7 @@ import io.github.volodimirroskosnij.isdeath.module.MobModule;
 import io.github.volodimirroskosnij.isdeath.module.ModuleRegistry;
 import io.github.volodimirroskosnij.isdeath.module.bee.tiny.TinyBeeController;
 import io.github.volodimirroskosnij.isdeath.module.cat.freak.FreakCatVictimTracker;
+import io.github.volodimirroskosnij.isdeath.module.spider.minmin.MinminSpiderController;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
@@ -33,10 +34,16 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
     private static final String ISDEATH_NBT_TOTEM_BANNED = "isdeath_totem_banned";
 
     @Unique
+    private static final String ISDEATH_NBT_LETHAL_POISON_TICKS = "isdeath_lethal_poison_ticks";
+
+    @Unique
     private boolean isdeath$cleanedUp;
 
     @Unique
     private boolean isdeath$totemBanned;
+
+    @Unique
+    private int isdeath$lethalPoisonTicks;
 
     @Override
     public boolean isdeath$isTotemBanned() {
@@ -48,16 +55,44 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
         this.isdeath$totemBanned = banned;
     }
 
+    @Override
+    public boolean isdeath$hasLethalPoison() {
+        return this.isdeath$lethalPoisonTicks > 0;
+    }
+
+    @Override
+    public void isdeath$setLethalPoisonTicks(int ticks) {
+        this.isdeath$lethalPoisonTicks = Math.max(0, ticks);
+    }
+
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
     private void isdeath$saveLivingData(CompoundTag tag, CallbackInfo ci) {
         if (this.isdeath$totemBanned) {
             tag.putBoolean(ISDEATH_NBT_TOTEM_BANNED, true);
+        }
+        if (this.isdeath$lethalPoisonTicks > 0) {
+            tag.putInt(ISDEATH_NBT_LETHAL_POISON_TICKS, this.isdeath$lethalPoisonTicks);
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void isdeath$readLivingData(CompoundTag tag, CallbackInfo ci) {
         this.isdeath$totemBanned = tag.getBoolean(ISDEATH_NBT_TOTEM_BANNED);
+        this.isdeath$lethalPoisonTicks = Math.max(0, tag.getInt(ISDEATH_NBT_LETHAL_POISON_TICKS));
+    }
+
+    @Inject(method = "baseTick", at = @At("TAIL"))
+    private void isdeath$tickLethalPoison(CallbackInfo ci) {
+        if (this.isdeath$lethalPoisonTicks > 0) {
+            LivingEntity self = (LivingEntity) (Object) this;
+            if (!self.level().isClientSide) {
+                if (!self.hasEffect(MobEffects.POISON)) {
+                    this.isdeath$lethalPoisonTicks = 0;
+                } else {
+                    this.isdeath$lethalPoisonTicks--;
+                }
+            }
+        }
     }
 
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
@@ -71,7 +106,8 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
         }
         if (effectInstance != null
                 && effectInstance.getEffect() == MobEffects.POISON
-                && TinyBeeController.isBypassingUndeadPoisonImmunity()) {
+                && (TinyBeeController.isBypassingUndeadPoisonImmunity()
+                || MinminSpiderController.isBypassingPoisonImmunity())) {
             cir.setReturnValue(true);
         }
     }
@@ -107,6 +143,26 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.preventsAllDrops(mob)) {
                 cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
+    private void isdeath$cancelAllDeathLoot(DamageSource source, CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsAllDrops(mob)) {
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "dropExperience", at = @At("HEAD"), cancellable = true)
+    private void isdeath$cancelAllDeathExperience(CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && module.preventsAllDrops(mob)) {
+                ci.cancel();
             }
         }
     }
@@ -149,6 +205,10 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
 
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void isdeath$controlKnockbackImmunity(double strength, double x, double z, CallbackInfo ci) {
+        if (MinminSpiderController.isSuppressingBiteKnockback()) {
+            ci.cancel();
+            return;
+        }
         if ((Object) this instanceof Mob mob) {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && module.isImmuneToKnockback(mob)) {
@@ -163,6 +223,16 @@ public abstract class LivingEntityMixin implements IsDeathLivingData {
             MobModule module = ModuleRegistry.getActiveModule(mob);
             if (module != null && !module.isPushableByEntities(mob)) {
                 cir.setReturnValue(false);
+            }
+        }
+    }
+
+    @Inject(method = "pushEntities", at = @At("HEAD"), cancellable = true)
+    private void isdeath$skipPushEntitiesWhenUnpushable(CallbackInfo ci) {
+        if ((Object) this instanceof Mob mob) {
+            MobModule module = ModuleRegistry.getActiveModule(mob);
+            if (module != null && !module.isPushableByEntities(mob)) {
+                ci.cancel();
             }
         }
     }
